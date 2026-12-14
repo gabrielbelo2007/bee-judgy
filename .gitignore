@@ -1,0 +1,17 @@
+# Local archive of the original project (contains personal data)
+old-judge/
+
+# Local config and secrets
+.env
+config.toml
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+# Generated results and local data
+results/
+data/

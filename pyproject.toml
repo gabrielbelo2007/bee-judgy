@@ -1,0 +1,32 @@
+[project]
+name = "judgy"
+version = "0.1.0"
+description = "Config-driven LLM-as-a-judge pipeline for selection processes"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "langchain-core>=1.4.0",
+    "langchain-google-genai>=4.2.3",
+    "langchain-openai>=1.2.2",
+    "langgraph>=1.2.1",
+    "python-dotenv>=1.2.2",
+]
+
+[project.scripts]
+judgy = "judgy.cli:main"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/judgy"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
