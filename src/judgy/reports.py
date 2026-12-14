@@ -6,6 +6,7 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
+from . import brand
 from .errors import DatasetError
 
 
@@ -79,7 +80,7 @@ def group_coverage(results: list[dict], group_field: str | None) -> dict:
 
 def _write_markdown(path: Path, results: list[dict], config: dict, counts: dict, group_field: str | None) -> None:
     criteria = config["criteria"]
-    lines = ["# Selection ranking\n\n"]
+    lines = [f"# {brand.BEE} {brand.NAME}: selection ranking\n\n"]
     weights = ", ".join(f"{criterion['id']}: {criterion['description']} ({criterion['weight']:.0%})" for criterion in criteria)
     lines.append(f"**Criteria:** {weights}\n\n")
     lines.append(" | ".join(f"**{label}:** {count}" for label, count in counts.items()) + "\n\n")

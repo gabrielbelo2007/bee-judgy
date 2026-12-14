@@ -1,4 +1,4 @@
-"""Command line entry point: judgy --config config.toml."""
+"""Command line entry point: bee-judgy --config config.toml."""
 
 import argparse
 import sys
@@ -6,6 +6,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
+from . import brand
 from .config import load_config
 from .errors import JudgyError
 from .llm import build_client
@@ -34,7 +35,7 @@ def _progress(config: dict):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="judgy", description="Run an LLM-as-a-judge selection pipeline.")
+    parser = argparse.ArgumentParser(prog=brand.NAME, description=brand.TAGLINE)
     parser.add_argument("--config", default="config.toml", help="Path to the TOML config (default: config.toml)")
     parser.add_argument("--no-cache", action="store_true", help="Ignore previous evaluations")
     parser.add_argument("--concurrency", type=int, default=None, help="Max evaluations in flight")
@@ -42,6 +43,7 @@ def main(argv=None) -> int:
 
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
+    print(f"{brand.BEE} {brand.NAME} · {brand.TAGLINE}")
 
     try:
         config = load_config(args.config)

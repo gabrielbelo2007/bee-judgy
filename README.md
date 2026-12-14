@@ -1,11 +1,15 @@
-# judgy
+<p align="center"><img src="assets/bee.svg" width="96" alt="bee-judgy logo"></p>
 
-Config-driven **LLM-as-a-judge** pipeline for selection processes.
+<h1 align="center">🐝 bee-judgy</h1>
+
+<p align="center"><strong>Config-driven LLM-as-a-judge pipeline for selection processes.</strong></p>
 
 It reads a CSV, checks deterministic eligibility rules, asks a model to score each
 candidate against weighted rubrics, and turns the scores into a ranked selection
 using a decision strategy you configure. Everything application-specific lives in
 one TOML file; no Python changes are needed to evaluate a new process.
+
+The project is **bee-judgy**; the Python package and source directory stay `judgy`.
 
 ## How it works
 
@@ -39,15 +43,15 @@ Business logic lives in pure functions; graph nodes only adapt state.
 uv sync
 cp config.example.toml config.toml
 cp .env.example .env          # then fill in the API key
-uv run judgy --config config.toml
+uv run bee-judgy --config config.toml
 ```
 
 The bundled example uses synthetic candidates in `examples/` and the `gemini`
 provider. Change `[llm]` to use OpenAI or any OpenAI-compatible endpoint.
 
 ```bash
-uv run judgy --config config.toml --no-cache   # ignore previous scores
-uv run judgy --config config.toml --concurrency 8
+uv run bee-judgy --config config.toml --no-cache   # ignore previous scores
+uv run bee-judgy --config config.toml --concurrency 8
 ```
 
 `--concurrency` caps evaluations in flight. Since each criterion is one model
@@ -200,10 +204,12 @@ cached, so the next run retries them.
 ## Project layout
 
 ```
+assets/bee.svg       logo
 config.example.toml
 examples/            synthetic candidates and rubrics
 src/judgy/
   cli.py             command line
+  brand.py           shared name, bee mark and tagline
   config.py          TOML loading and validation
   dataset.py         CSV mapping, dedupe, profile rendering
   rules.py           deterministic eligibility
@@ -230,11 +236,3 @@ Use synthetic or consented data. Keep real candidate data, `.env` files and
 generated reports out of version control; the provided `.gitignore` covers
 `data/`, `results/`, `.env` and `config.toml`. The bundled example is entirely
 fictional.
-
-## Credits
-
-The first version of this pipeline was the internal **Judge-Converge** project,
-built to evaluate applicants for the Converge Challenge. This repository is a
-generic rewrite of that design. The original is kept locally under `old-judge/`
-and is not part of the distributed tree. Check the original project's terms before
-publishing this fork if you reuse its prompts or rubrics verbatim.

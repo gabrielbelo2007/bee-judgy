@@ -1,5 +1,5 @@
 [project]
-name = "judgy"
+name = "bee-judgy"
 version = "0.1.0"
 description = "Config-driven LLM-as-a-judge pipeline for selection processes"
 readme = "README.md"
@@ -13,7 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
-judgy = "judgy.cli:main"
+bee-judgy = "judgy.cli:main"
 
 [dependency-groups]
 dev = [

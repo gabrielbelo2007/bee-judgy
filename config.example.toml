@@ -1,4 +1,4 @@
-# Example configuration. Copy to config.toml and adjust.
+# Example configuration for bee-judgy. Copy to config.toml and adjust.
 # Every path is relative to this file unless absolute.
 
 [dataset]

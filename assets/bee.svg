@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="bee-judgy">
+  <title>bee-judgy</title>
+  <polygon points="64,6 112,34 112,94 64,122 16,94 16,34" fill="#F7B500" stroke="#1B1B1B" stroke-width="5" stroke-linejoin="round"/>
+  <ellipse cx="45" cy="49" rx="17" ry="10" transform="rotate(-28 45 49)" fill="#FFF8E1" stroke="#1B1B1B" stroke-width="4"/>
+  <ellipse cx="83" cy="49" rx="17" ry="10" transform="rotate(28 83 49)" fill="#FFF8E1" stroke="#1B1B1B" stroke-width="4"/>
+  <ellipse cx="64" cy="74" rx="24" ry="30" fill="#1B1B1B"/>
+  <path d="M43 66h42M41 76h46M45 86h38" stroke="#F7B500" stroke-width="7" stroke-linecap="round"/>
+  <circle cx="64" cy="44" r="12" fill="#1B1B1B"/>
+  <circle cx="60" cy="42" r="2.5" fill="#FFF8E1"/>
+  <circle cx="68" cy="42" r="2.5" fill="#FFF8E1"/>
+  <path d="M58 34c-6-6-10-8-14-8M70 34c6-6 10-8 14-8" stroke="#1B1B1B" stroke-width="4" stroke-linecap="round" fill="none"/>
+  <circle cx="44" cy="26" r="3" fill="#1B1B1B"/>
+  <circle cx="84" cy="26" r="3" fill="#1B1B1B"/>
+  <path d="M64 104l-5 8h10z" fill="#1B1B1B"/>
+</svg>
