@@ -1,0 +1,95 @@
+# Example configuration. Copy to config.toml and adjust.
+# Every path is relative to this file unless absolute.
+
+[dataset]
+path = "examples/candidates.csv"
+id_fields = ["name"]
+dedupe_by = ["email", "name"]
+submitted_at = "submitted_at"
+group = "team"
+
+# Internal key -> CSV header.
+[dataset.columns]
+name = "Full name"
+email = "Email"
+team = "Team"
+submitted_at = "Submitted at"
+status = "Status"
+years = "Years of experience"
+summary = "Summary"
+portfolio = "Portfolio"
+interest = "Area of interest"
+
+# Exactly the fields the judge sees. Anything not listed here never reaches the LLM.
+[[dataset.profile_fields]]
+key = "years"
+label = "Years of experience"
+
+[[dataset.profile_fields]]
+key = "summary"
+label = "Summary"
+
+[[dataset.profile_fields]]
+key = "portfolio"
+label = "Portfolio"
+
+[[dataset.profile_fields]]
+key = "interest"
+label = "Area of interest"
+
+# Weights must sum to 1.0. Rubrics are plain Markdown files.
+[[criteria]]
+id = "c1"
+description = "Evidence of building"
+weight = 0.5
+rubric = "examples/rubrics/building.md"
+
+[[criteria]]
+id = "c2"
+description = "Technical depth"
+weight = 0.3
+rubric = "examples/rubrics/depth.md"
+
+[[criteria]]
+id = "c3"
+description = "Communication and context"
+weight = 0.2
+rubric = "examples/rubrics/communication.md"
+
+# Deterministic rules, checked before any LLM call.
+[[eligibility]]
+field = "status"
+op = "eq"
+value = "withdrawn"
+action = "block"
+reason = "Application withdrawn"
+
+[[eligibility]]
+field = "status"
+op = "eq"
+value = "incomplete"
+action = "penalty"
+points = 0.5
+reason = "Incomplete application"
+
+[llm]
+provider = "gemini" # gemini | openai | openai_compatible
+model = "gemini-2.5-flash"
+temperature = 0.1
+max_concurrency = 4
+max_retries = 6
+validate = true
+
+[prompt]
+role = "You are an impartial evaluator for a selection process."
+language = "English"
+
+[decision]
+strategy = "top_k" # top_k | threshold | quota | custom
+k = 3
+# A leading '-' sorts descending. final_score is required; other keys are
+# criterion ids or mapped columns.
+tiebreak = ["-final_score", "c1", "submitted_at"]
+
+[output]
+dir = "results"
