@@ -15,6 +15,7 @@ import shutil
 import socket
 import subprocess
 import tempfile
+import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -208,6 +209,16 @@ class Artifacts:
             f"{binary}\x1f{stat.st_mtime_ns}\x1f{stat.st_size}\x1f{self.offline}"
         )
         self.store = ArtifactStore(settings["dir"])
+        self._extract_locks: dict[tuple[str, str], threading.Lock] = {}
+        self._locks_guard = threading.Lock()
+
+    def _extract_lock(self, digest: str) -> threading.Lock:
+        key = (digest, self.view_tag)
+        with self._locks_guard:
+            lock = self._extract_locks.get(key)
+            if lock is None:
+                lock = self._extract_locks[key] = threading.Lock()
+            return lock
 
     @staticmethod
     def _sources(raw: str) -> list[str]:
@@ -264,38 +275,39 @@ class Artifacts:
             temp_path.unlink(missing_ok=True)
 
     def _extract(self, digest: str) -> dict:
-        if self.use_cache:
-            cached = self.store.get_ontology(digest, self.view_tag)
-            if cached is not None:
-                return cached
-        artifact_path = self.store.get_blob(digest)
-        if artifact_path is None:
-            raise ArtifactError("Stored artifact is missing")
-        args = [self.command, "extract", str(artifact_path), "-f", "property_graph"]
-        if self.offline:
-            args.append("--offline")
-        try:
-            process = subprocess.run(
-                args, capture_output=True, text=True, timeout=self.timeout, check=False
-            )
-        except (OSError, subprocess.TimeoutExpired) as exc:
-            raise ArtifactError(f"ontology-anything could not run: {exc}") from exc
-        if process.returncode != 0:
-            detail = (process.stderr or process.stdout or "").strip().splitlines()
-            message = detail[-1][:200] if detail else "no output"
-            raise ArtifactError(f"ontology-anything failed ({process.returncode}): {message}")
-        try:
-            ontology = json.loads(process.stdout)
-        except json.JSONDecodeError as exc:
-            raise ArtifactError(f"ontology-anything returned invalid JSON: {exc}") from exc
-        if (
-            not isinstance(ontology, dict)
-            or not isinstance(ontology.get("entities"), list)
-            or not isinstance(ontology.get("relations"), list)
-        ):
-            raise ArtifactError("ontology-anything JSON is missing entities or relations")
-        self.store.put_ontology(digest, self.view_tag, ontology)
-        return ontology
+        with self._extract_lock(digest):
+            if self.use_cache:
+                cached = self.store.get_ontology(digest, self.view_tag)
+                if cached is not None:
+                    return cached
+            artifact_path = self.store.get_blob(digest)
+            if artifact_path is None:
+                raise ArtifactError("Stored artifact is missing")
+            args = [self.command, "extract", str(artifact_path), "-f", "property_graph"]
+            if self.offline:
+                args.append("--offline")
+            try:
+                process = subprocess.run(
+                    args, capture_output=True, text=True, timeout=self.timeout, check=False
+                )
+            except (OSError, subprocess.TimeoutExpired) as exc:
+                raise ArtifactError(f"ontology-anything could not run: {exc}") from exc
+            if process.returncode != 0:
+                detail = (process.stderr or process.stdout or "").strip().splitlines()
+                message = detail[-1][:200] if detail else "no output"
+                raise ArtifactError(f"ontology-anything failed ({process.returncode}): {message}")
+            try:
+                ontology = json.loads(process.stdout)
+            except json.JSONDecodeError as exc:
+                raise ArtifactError(f"ontology-anything returned invalid JSON: {exc}") from exc
+            if (
+                not isinstance(ontology, dict)
+                or not isinstance(ontology.get("entities"), list)
+                or not isinstance(ontology.get("relations"), list)
+            ):
+                raise ArtifactError("ontology-anything JSON is missing entities or relations")
+            self.store.put_ontology(digest, self.view_tag, ontology)
+            return ontology
 
     def collect(self, candidate: dict) -> dict:
         """Return `{"text": prompt evidence, "records": per-artifact metadata}`."""

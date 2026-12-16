@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -7,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from judgy import artifacts as artifacts_module
+from judgy.artifact_store import ArtifactStore
 from judgy.artifacts import summarize_ontology
 from judgy.config import load_config
 from judgy.errors import ArtifactError, ConfigError
@@ -122,6 +124,72 @@ def test_identical_artifacts_are_stored_once_across_candidates(tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM blobs").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM ontologies").fetchone()[0] == 1
         assert conn.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 2
+
+
+def test_parallel_candidates_extract_identical_artifact_once(tmp_path):
+    extractor = tmp_path / "slow-ontology"
+    extractor.write_text(
+        """#!/usr/bin/env python3
+import json, time
+from pathlib import Path
+
+time.sleep(0.3)
+Path(__file__).with_suffix(".calls").open("a", encoding="utf-8").write("x")
+print(json.dumps({
+    "entities": [{"id": "e1", "type": "Project", "properties": {"name": "Clinic"}}],
+    "relations": []
+}))
+""",
+        encoding="utf-8",
+    )
+    extractor.chmod(0o755)
+    config_path = artifact_config(tmp_path, extractor)
+    (tmp_path / "artifacts").mkdir()
+    (tmp_path / "artifacts" / "project.txt").write_text("Clinic scheduler project", encoding="utf-8")
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[0][6] = "project.txt"
+    rows[1][6] = "project.txt"
+    make_project(tmp_path, rows=rows, config=config_path.read_text(encoding="utf-8"))
+
+    ranking = Pipeline(load_config(config_path), FakeClient()).run(max_concurrency=2)
+    assert all(not result["artifacts"][0].get("error") for result in ranking if result["eligible"])
+    assert extractor.with_suffix(".calls").read_text(encoding="utf-8") == "x"
+
+
+def test_store_prunes_unreferenced_blobs_and_stale_temp_files(tmp_path):
+    extractor = fake_extractor(tmp_path)
+    config_path = artifact_config(tmp_path, extractor)
+    (tmp_path / "artifacts").mkdir()
+    (tmp_path / "artifacts" / "project.txt").write_text("Clinic scheduler project", encoding="utf-8")
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[0][6] = "project.txt"
+    make_project(tmp_path, rows=rows, config=config_path.read_text(encoding="utf-8"))
+    Pipeline(load_config(config_path), FakeClient()).run(max_concurrency=1)
+
+    store = ArtifactStore(tmp_path / "artifacts")
+    orphan_temp = store.temp_file(".txt")
+    orphan_temp.write_text("orphan", encoding="utf-8")
+    orphan, _ = store.put_blob(orphan_temp, ".txt")
+    store.put_ontology(orphan, "view", {"entities": [], "relations": []})
+    stray = store.blobs_dir / "ff" / "stray.bin"
+    stray.parent.mkdir(parents=True, exist_ok=True)
+    stray.write_text("stray", encoding="utf-8")
+
+    old_temp = store.temp_dir / ".ingest.old.txt"
+    old_temp.write_text("old", encoding="utf-8")
+    os.utime(old_temp, (1, 1))
+    fresh_temp = store.temp_dir / ".ingest.new.txt"
+    fresh_temp.write_text("new", encoding="utf-8")
+    assert store.clean_temp(max_age=60) == 1
+    assert not old_temp.exists() and fresh_temp.exists()
+
+    assert store.prune() == {"blobs": 1, "ontologies": 1, "files": 1}
+    assert not stray.exists()
+    assert store.get_blob(orphan) is None
+    with sqlite3.connect(store.database) as conn:
+        assert conn.execute("SELECT COUNT(*) FROM blobs").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM ontologies").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 1
 
 
 def test_artifact_cache_avoids_second_extraction(tmp_path):

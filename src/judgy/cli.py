@@ -7,6 +7,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 from . import brand
+from .artifact_store import ArtifactStore
 from .config import load_config
 from .errors import JudgyError
 from .llm import build_client
@@ -39,6 +40,11 @@ def main(argv=None) -> int:
     parser.add_argument("--config", default="config.toml", help="Path to the TOML config (default: config.toml)")
     parser.add_argument("--no-cache", action="store_true", help="Ignore previous evaluations")
     parser.add_argument("--concurrency", type=int, default=None, help="Max evaluations in flight")
+    parser.add_argument(
+        "--prune-artifacts",
+        action="store_true",
+        help="Delete unreferenced artifact blobs and ontologies, then exit",
+    )
     args = parser.parse_args(argv)
 
     if hasattr(sys.stdout, "reconfigure"):
@@ -53,6 +59,14 @@ def main(argv=None) -> int:
             if args.concurrency < 1:
                 parser.error("--concurrency must be >= 1")
             config["llm"]["max_concurrency"] = args.concurrency
+
+        if args.prune_artifacts:
+            removed = ArtifactStore(config["artifacts"]["dir"]).prune()
+            print(
+                f"Pruned {removed['blobs']} blobs, {removed['ontologies']} ontologies, "
+                f"{removed['files']} stray files."
+            )
+            return 0
 
         client = build_client(config)
         pipeline = Pipeline(config, client, use_cache=not args.no_cache)

@@ -8,6 +8,7 @@ import re
 import sqlite3
 import tempfile
 import threading
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -74,6 +75,7 @@ class ArtifactStore:
                 conn.executescript(SCHEMA)
         except OSError as exc:
             raise ArtifactError(f"Cannot create artifact store {self.root}: {exc}") from exc
+        self.clean_temp()
 
     @contextlib.contextmanager
     def _session(self):
@@ -101,6 +103,66 @@ class ArtifactStore:
                 return Path(handle.name)
         except OSError as exc:
             raise ArtifactError(f"Cannot create artifact temp file: {exc}") from exc
+
+    def clean_temp(self, max_age: int = 3600) -> int:
+        """Remove temp files left behind by crashed downloads/extractions."""
+        cutoff = time.time() - max_age
+        removed = 0
+        try:
+            entries = list(self.temp_dir.iterdir())
+        except OSError:
+            return 0
+        for path in entries:
+            try:
+                if path.is_file() and path.stat().st_mtime <= cutoff:
+                    path.unlink()
+                    removed += 1
+            except OSError:
+                pass
+        return removed
+
+    def prune(self) -> dict:
+        """Delete blobs and ontologies no artifact row references, plus untracked blob files."""
+        removed_paths = []
+        with self._lock, self._session() as conn:
+            rows = conn.execute(
+                """SELECT b.sha256, b.path FROM blobs b
+                   WHERE NOT EXISTS (
+                       SELECT 1 FROM artifacts a WHERE a.sha256 = b.sha256
+                   )"""
+            ).fetchall()
+            digests = [row["sha256"] for row in rows]
+            removed_paths = [self.root / row["path"] for row in rows]
+            ontologies = 0
+            if digests:
+                marks = ",".join("?" * len(digests))
+                ontologies = conn.execute(
+                    f"SELECT COUNT(*) FROM ontologies WHERE sha256 IN ({marks})", digests
+                ).fetchone()[0]
+                conn.execute(f"DELETE FROM ontologies WHERE sha256 IN ({marks})", digests)
+                conn.execute(f"DELETE FROM blobs WHERE sha256 IN ({marks})", digests)
+            tracked = {
+                (self.root / row["path"]).resolve()
+                for row in conn.execute("SELECT path FROM blobs").fetchall()
+            }
+        for path in removed_paths:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        stray = 0
+        try:
+            files = [path for path in self.blobs_dir.rglob("*") if path.is_file()]
+        except OSError:
+            files = []
+        for path in files:
+            if path.resolve() not in tracked:
+                try:
+                    path.unlink()
+                    stray += 1
+                except OSError:
+                    pass
+        return {"blobs": len(digests), "ontologies": ontologies, "files": stray}
 
     def _blob_path(self, digest: str, suffix: str) -> Path:
         return self.blobs_dir / digest[:2] / f"{digest}{suffix}"
