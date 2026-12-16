@@ -113,10 +113,24 @@ Artifact values can be:
   and link-local addresses are rejected before and during redirects; size and
   time are bounded.
 
-Files are stored under `artifacts.dir/<candidate-id>/`, next to the extracted
-property-graph JSON. Records include source, stored file, ontology path, content
-hash, entity/relation counts and any error. Caching is content-addressed; local
-files are recopied each run, and `--no-cache` re-downloads/re-extracts.
+Storage is content-addressed and deduplicated:
+
+- `artifacts.dir/blobs/<prefix>/<sha256><ext>` stores each unique file once.
+- `artifacts.dir/artifacts.sqlite3` indexes it in three tables: `blobs` (path,
+  size, suffix), `ontologies` (property-graph JSON, entity/relation counts, keyed
+  by content hash and extractor view) and `artifacts` (candidate, source, hash
+  and any error).
+
+Writes are atomic. Identical files and ontologies are reused across candidates and
+runs; local files are hashed each run and copied only when their content is new;
+URL downloads are reused through the index when caching is enabled, and
+`--no-cache` re-downloads/re-extracts. Records include source, stored blob path, an
+`ontology` reference `{sha256, view}` into SQLite, content hash, entity/relation
+counts and any error.
+
+```bash
+sqlite3 artifacts/artifacts.sqlite3 "select sha256, entities, relations from ontologies"
+```
 
 All three uses work together:
 
@@ -268,6 +282,7 @@ src/judgy/
   config.py          TOML loading and validation
   dataset.py         CSV mapping, dedupe, profile rendering
   artifacts.py       download/copy artifacts and extract ontologies
+  artifact_store.py  SQLite index and content-addressed blob storage
   rules.py           deterministic eligibility
   llm.py             provider adapter and JSON parsing
   pipeline.py        LangGraph wiring and cache use
@@ -275,7 +290,7 @@ src/judgy/
   decision.py        ranking and strategies
   reports.py         CSV, Markdown, JSON output
   cache.py           atomic content-addressed cache
-tests/               51 tests, no external network or API key required
+tests/               53 tests, no external network or API key required
 ```
 
 ## Development

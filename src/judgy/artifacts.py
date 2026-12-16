@@ -1,12 +1,12 @@
 """Candidate artifacts: download or copy files, extract ontologies, render prompt evidence.
 
 The extractor is the external `ontology-anything` CLI
-(https://github.com/gogoymh/ontology-anything), called as a subprocess. Artifacts
-are cached under `artifacts.dir`; failures are recorded per artifact and never
+(https://github.com/gogoymh/ontology-anything), called as a subprocess. Blobs are
+content-addressed under `artifacts.dir/blobs`; metadata and ontology JSON live in
+`artifacts.dir/artifacts.sqlite3`. Failures are recorded per artifact and never
 abort the run.
 """
 
-import hashlib
 import ipaddress
 import json
 import os
@@ -21,14 +21,13 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
+from .artifact_store import CHUNK_SIZE, SUFFIX_RE, ArtifactStore, sha256_file
 from .errors import ArtifactError
 from .text import escape_html, short_hash
 
-CHUNK_SIZE = 64 * 1024
 MAX_ENTITIES = 15
 MAX_RELATIONS = 20
 MAX_PROPERTIES = 3
-SUFFIX_RE = re.compile(r"^\.[A-Za-z0-9]{1,10}$")
 
 
 def _clean(value, limit: int = 80) -> str:
@@ -122,31 +121,8 @@ def _download(url: str, destination: Path, timeout: int, max_bytes: int) -> None
             pass
 
 
-def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def _write_json_atomic(path: Path, data: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    handle = tempfile.NamedTemporaryFile(
-        "w", encoding="utf-8", dir=path.parent, prefix=f".{path.name}.", suffix=".tmp", delete=False
-    )
-    try:
-        with handle as stream:
-            json.dump(data, stream, ensure_ascii=False)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(handle.name, path)
-    except BaseException:
-        try:
-            os.unlink(handle.name)
-        except OSError:
-            pass
-        raise
+def _safe_suffix(raw: str) -> str:
+    return raw if SUFFIX_RE.fullmatch(raw) else ".bin"
 
 
 def summarize_ontology(ontology: dict, source: str) -> str:
@@ -207,7 +183,6 @@ class Artifacts:
     def __init__(self, config: dict, use_cache: bool = True):
         settings = config["artifacts"]
         self.field = settings["field"]
-        self.directory = Path(settings["dir"])
         self.offline = settings["offline"]
         self.timeout = settings["timeout"]
         self.max_bytes = settings["max_bytes"]
@@ -232,6 +207,7 @@ class Artifacts:
         self.view_tag = short_hash(
             f"{binary}\x1f{stat.st_mtime_ns}\x1f{stat.st_size}\x1f{self.offline}"
         )
+        self.store = ArtifactStore(settings["dir"])
 
     @staticmethod
     def _sources(raw: str) -> list[str]:
@@ -243,22 +219,26 @@ class Artifacts:
                 sources.append(item)
         return sources
 
-    def _store_source(self, source: str, candidate_dir: Path) -> Path:
+    def _store_source(self, source: str) -> tuple[str, Path]:
         parts = _split_url(source)
         scheme = parts.scheme.lower()
         if scheme in ("http", "https"):
-            suffix = Path(parts.path).suffix
-            if not SUFFIX_RE.fullmatch(suffix):
-                suffix = ".bin"
-            destination = candidate_dir / f"{short_hash(source)}{suffix}"
-            if not (self.use_cache and destination.is_file()):
-                _download(source, destination, self.timeout, self.max_bytes)
-            return destination
+            if self.use_cache:
+                cached = self.store.find_blob_for_source(source)
+                if cached is not None:
+                    return cached
+            suffix = _safe_suffix(Path(parts.path).suffix)
+            temp_path = self.store.temp_file(suffix)
+            try:
+                _download(source, temp_path, self.timeout, self.max_bytes)
+                return self.store.put_blob(temp_path, suffix)
+            finally:
+                temp_path.unlink(missing_ok=True)
 
         if scheme and len(scheme) > 1:
             raise ArtifactError(f"Unsupported artifact URL scheme: {scheme}")
 
-        root = self.directory.resolve()
+        root = self.store.root
         path = Path(source)
         if not path.is_absolute():
             path = root / path
@@ -269,36 +249,28 @@ class Artifacts:
             raise ArtifactError(f"Local artifact not found: {source}")
         if path.stat().st_size > self.max_bytes:
             raise ArtifactError(f"Artifact exceeds max_bytes ({self.max_bytes})")
-        suffix = path.suffix if SUFFIX_RE.fullmatch(path.suffix) else ".bin"
-        destination = candidate_dir / f"{short_hash(str(path))}{suffix}"
-        candidate_dir.mkdir(parents=True, exist_ok=True)
-        handle = tempfile.NamedTemporaryFile("wb", dir=candidate_dir, prefix=".copy.", suffix=".tmp", delete=False)
-        handle.close()
+        digest = sha256_file(path)
+        existing = self.store.get_blob(digest)
+        if existing is not None:
+            return digest, existing
+        suffix = _safe_suffix(path.suffix)
+        temp_path = self.store.temp_file(suffix)
         try:
-            shutil.copyfile(path, handle.name)
-            os.replace(handle.name, destination)
+            shutil.copyfile(path, temp_path)
+            return self.store.put_blob(temp_path, suffix)
         except OSError as exc:
-            try:
-                os.unlink(handle.name)
-            except OSError:
-                pass
             raise ArtifactError(f"Cannot store artifact: {exc}") from exc
-        return destination
+        finally:
+            temp_path.unlink(missing_ok=True)
 
-    def _extract(self, artifact_path: Path, digest: str) -> tuple[Path, dict]:
-        ontology_path = artifact_path.parent / f"{digest}-{self.view_tag}.ontology.json"
-        if self.use_cache and ontology_path.is_file():
-            try:
-                cached = json.loads(ontology_path.read_text(encoding="utf-8"))
-                if (
-                    isinstance(cached, dict)
-                    and isinstance(cached.get("entities"), list)
-                    and isinstance(cached.get("relations"), list)
-                ):
-                    return ontology_path, cached
-            except (OSError, json.JSONDecodeError):
-                pass
-
+    def _extract(self, digest: str) -> dict:
+        if self.use_cache:
+            cached = self.store.get_ontology(digest, self.view_tag)
+            if cached is not None:
+                return cached
+        artifact_path = self.store.get_blob(digest)
+        if artifact_path is None:
+            raise ArtifactError("Stored artifact is missing")
         args = [self.command, "extract", str(artifact_path), "-f", "property_graph"]
         if self.offline:
             args.append("--offline")
@@ -322,11 +294,8 @@ class Artifacts:
             or not isinstance(ontology.get("relations"), list)
         ):
             raise ArtifactError("ontology-anything JSON is missing entities or relations")
-        try:
-            _write_json_atomic(ontology_path, ontology)
-        except OSError as exc:
-            raise ArtifactError(f"Cannot store ontology: {exc}") from exc
-        return ontology_path, ontology
+        self.store.put_ontology(digest, self.view_tag, ontology)
+        return ontology
 
     def collect(self, candidate: dict) -> dict:
         """Return `{"text": prompt evidence, "records": per-artifact metadata}`."""
@@ -335,23 +304,26 @@ class Artifacts:
         records, summaries = [], []
         for source in sources:
             record = {"source": source}
+            digest = None
             try:
-                candidate_dir = self.directory / candidate["id"]
-                artifact_path = self._store_source(source, candidate_dir)
-                digest = _sha256(artifact_path)
-                ontology_path, ontology = self._extract(artifact_path, digest)
-                entities, relations = ontology["entities"], ontology["relations"]
+                digest, artifact_path = self._store_source(source)
+                ontology = self._extract(digest)
+                self.store.record_artifact(candidate["id"], source, digest, None)
                 record.update(
                     {
                         "file": str(artifact_path),
-                        "ontology": str(ontology_path),
+                        "ontology": {"sha256": digest, "view": self.view_tag},
                         "sha256": digest,
-                        "entities": len(entities),
-                        "relations": len(relations),
+                        "entities": len(ontology["entities"]),
+                        "relations": len(ontology["relations"]),
                     }
                 )
                 summaries.append(summarize_ontology(ontology, source))
             except (ArtifactError, OSError) as exc:
                 record["error"] = str(exc)
+                try:
+                    self.store.record_artifact(candidate["id"], source, digest, record["error"])
+                except ArtifactError:
+                    pass
             records.append(record)
         return {"text": "\n\n".join(summaries), "records": records}

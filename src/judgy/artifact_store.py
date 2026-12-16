@@ -1,0 +1,226 @@
+"""Content-addressed artifact storage backed by SQLite."""
+
+import contextlib
+import hashlib
+import json
+import os
+import re
+import sqlite3
+import tempfile
+import threading
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .errors import ArtifactError
+
+CHUNK_SIZE = 64 * 1024
+SUFFIX_RE = re.compile(r"^\.[A-Za-z0-9]{1,10}$")
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS blobs (
+    sha256 TEXT PRIMARY KEY,
+    path TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    suffix TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS ontologies (
+    sha256 TEXT NOT NULL REFERENCES blobs(sha256) ON DELETE CASCADE,
+    view TEXT NOT NULL,
+    entities INTEGER NOT NULL,
+    relations INTEGER NOT NULL,
+    ontology_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (sha256, view)
+);
+
+CREATE TABLE IF NOT EXISTS artifacts (
+    candidate_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    sha256 TEXT REFERENCES blobs(sha256),
+    error TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (candidate_id, source)
+);
+"""
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(CHUNK_SIZE), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+class ArtifactStore:
+    """Store file blobs once on disk and their metadata/ontologies in SQLite."""
+
+    def __init__(self, directory):
+        self.root = Path(directory).resolve()
+        self.database = self.root / "artifacts.sqlite3"
+        self.blobs_dir = self.root / "blobs"
+        self.temp_dir = self.root / ".tmp"
+        self._lock = threading.RLock()
+        try:
+            self.blobs_dir.mkdir(parents=True, exist_ok=True)
+            self.temp_dir.mkdir(exist_ok=True)
+            with self._lock, self._session() as conn:
+                conn.executescript(SCHEMA)
+        except OSError as exc:
+            raise ArtifactError(f"Cannot create artifact store {self.root}: {exc}") from exc
+
+    @contextlib.contextmanager
+    def _session(self):
+        try:
+            conn = sqlite3.connect(self.database, timeout=30)
+        except sqlite3.Error as exc:
+            raise ArtifactError(f"Cannot open artifact database: {exc}") from exc
+        try:
+            conn.row_factory = sqlite3.Row
+            conn.execute("PRAGMA foreign_keys = ON")
+            with conn:
+                yield conn
+        except sqlite3.Error as exc:
+            raise ArtifactError(f"Artifact database error: {exc}") from exc
+        finally:
+            conn.close()
+
+    def temp_file(self, suffix: str) -> Path:
+        suffix = suffix if SUFFIX_RE.fullmatch(suffix) else ".bin"
+        try:
+            self.temp_dir.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                dir=self.temp_dir, prefix=".ingest.", suffix=suffix, delete=False
+            ) as handle:
+                return Path(handle.name)
+        except OSError as exc:
+            raise ArtifactError(f"Cannot create artifact temp file: {exc}") from exc
+
+    def _blob_path(self, digest: str, suffix: str) -> Path:
+        return self.blobs_dir / digest[:2] / f"{digest}{suffix}"
+
+    def get_blob(self, digest: str) -> Path | None:
+        with self._lock, self._session() as conn:
+            row = conn.execute("SELECT path FROM blobs WHERE sha256 = ?", (digest,)).fetchone()
+        if row is None:
+            return None
+        path = self.root / row["path"]
+        return path if path.is_file() else None
+
+    def put_blob(self, temp_path: Path, suffix: str) -> tuple[str, Path]:
+        suffix = suffix if SUFFIX_RE.fullmatch(suffix) else ".bin"
+        try:
+            digest = sha256_file(temp_path)
+            size = temp_path.stat().st_size
+        except OSError as exc:
+            raise ArtifactError(f"Cannot read artifact: {exc}") from exc
+
+        with self._lock:
+            existing = self.get_blob(digest)
+            if existing is not None:
+                try:
+                    temp_path.unlink()
+                except OSError:
+                    pass
+                return digest, existing
+
+            final = self._blob_path(digest, suffix)
+            try:
+                final.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(temp_path, final)
+                with self._session() as conn:
+                    conn.execute(
+                        """INSERT INTO blobs (sha256, path, size, suffix, created_at)
+                           VALUES (?, ?, ?, ?, ?)
+                           ON CONFLICT(sha256) DO UPDATE SET
+                             path = excluded.path,
+                             size = excluded.size,
+                             suffix = excluded.suffix,
+                             created_at = excluded.created_at""",
+                        (
+                            digest,
+                            final.relative_to(self.root).as_posix(),
+                            size,
+                            suffix,
+                            _now(),
+                        ),
+                    )
+            except OSError as exc:
+                raise ArtifactError(f"Cannot store artifact: {exc}") from exc
+            return digest, final
+
+    def find_blob_for_source(self, source: str) -> tuple[str, Path] | None:
+        with self._lock, self._session() as conn:
+            row = conn.execute(
+                """SELECT a.sha256, b.path
+                   FROM artifacts a
+                   JOIN blobs b ON b.sha256 = a.sha256
+                   WHERE a.source = ? AND a.sha256 IS NOT NULL
+                   ORDER BY a.updated_at DESC
+                   LIMIT 1""",
+                (source,),
+            ).fetchone()
+        if row is None:
+            return None
+        path = self.root / row["path"]
+        return (row["sha256"], path) if path.is_file() else None
+
+    def get_ontology(self, digest: str, view: str) -> dict | None:
+        with self._lock, self._session() as conn:
+            row = conn.execute(
+                "SELECT ontology_json FROM ontologies WHERE sha256 = ? AND view = ?",
+                (digest, view),
+            ).fetchone()
+        if row is None:
+            return None
+        try:
+            ontology = json.loads(row["ontology_json"])
+        except json.JSONDecodeError:
+            return None
+        if (
+            not isinstance(ontology, dict)
+            or not isinstance(ontology.get("entities"), list)
+            or not isinstance(ontology.get("relations"), list)
+        ):
+            return None
+        return ontology
+
+    def put_ontology(self, digest: str, view: str, ontology: dict) -> None:
+        payload = json.dumps(ontology, ensure_ascii=False)
+        with self._lock, self._session() as conn:
+            conn.execute(
+                """INSERT INTO ontologies
+                       (sha256, view, entities, relations, ontology_json, created_at)
+                   VALUES (?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(sha256, view) DO UPDATE SET
+                     entities = excluded.entities,
+                     relations = excluded.relations,
+                     ontology_json = excluded.ontology_json,
+                     created_at = excluded.created_at""",
+                (
+                    digest,
+                    view,
+                    len(ontology["entities"]),
+                    len(ontology["relations"]),
+                    payload,
+                    _now(),
+                ),
+            )
+
+    def record_artifact(self, candidate_id: str, source: str, digest: str | None, error: str | None) -> None:
+        with self._lock, self._session() as conn:
+            conn.execute(
+                """INSERT INTO artifacts (candidate_id, source, sha256, error, updated_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(candidate_id, source) DO UPDATE SET
+                     sha256 = excluded.sha256,
+                     error = excluded.error,
+                     updated_at = excluded.updated_at""",
+                (candidate_id, source, digest, error, _now()),
+            )

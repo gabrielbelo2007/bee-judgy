@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -69,16 +70,58 @@ def test_artifacts_are_stored_and_fed_to_the_judge(tmp_path):
     assert "error" not in record
     assert record["entities"] == 2 and record["relations"] == 1
     assert Path(record["file"]).read_text(encoding="utf-8") == "Clinic scheduler project"
-    assert Path(record["ontology"]).is_file()
+    assert record["ontology"]["sha256"] == record["sha256"]
     assert "Clinic Scheduler (Project)" in alice["artifact_summary"]
     assert any(
         "ARTIFACT ONTOLOGIES" in call and "Clinic Scheduler" in call for call in client.calls
     )
     assert extractor.with_suffix(".calls").read_text(encoding="utf-8") == "x"
 
+    database = tmp_path / "artifacts" / "artifacts.sqlite3"
+    with sqlite3.connect(database) as conn:
+        blobs = conn.execute("SELECT sha256, path FROM blobs").fetchall()
+        ontologies = conn.execute(
+            "SELECT sha256, entities, relations, ontology_json FROM ontologies"
+        ).fetchall()
+        artifacts = conn.execute(
+            "SELECT candidate_id, source, sha256, error FROM artifacts"
+        ).fetchall()
+    assert blobs == [(record["sha256"], Path(record["file"]).relative_to(tmp_path / "artifacts").as_posix())]
+    assert len(ontologies) == 1
+    assert ontologies[0][0] == record["sha256"]
+    assert ontologies[0][1:3] == (2, 1)
+    assert json.loads(ontologies[0][3])["relations"][0]["type"] == "USES"
+    assert len(artifacts) == 1
+    assert artifacts[0][2] == record["sha256"] and artifacts[0][3] is None
+
     output = write_reports(ranking, config)
     summary = json.loads((output / "summary.json").read_text(encoding="utf-8"))
     assert summary["artifacts"] == {"total": 1, "extracted": 1, "errors": 0}
+
+
+def test_identical_artifacts_are_stored_once_across_candidates(tmp_path):
+    extractor = fake_extractor(tmp_path)
+    config_path = artifact_config(tmp_path, extractor)
+    (tmp_path / "artifacts").mkdir()
+    (tmp_path / "artifacts" / "project.txt").write_text("Clinic scheduler project", encoding="utf-8")
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[0][6] = "project.txt"
+    rows[1][6] = "project.txt"
+    make_project(tmp_path, rows=rows, config=config_path.read_text(encoding="utf-8"))
+
+    ranking = Pipeline(load_config(config_path), FakeClient()).run(max_concurrency=1)
+    alice = next(result for result in ranking if result["candidate"]["name"] == "Alice")
+    bob = next(result for result in ranking if result["candidate"]["name"] == "Bob")
+    assert alice["artifacts"][0]["sha256"] == bob["artifacts"][0]["sha256"]
+    assert alice["artifacts"][0]["file"] == bob["artifacts"][0]["file"]
+    assert extractor.with_suffix(".calls").read_text(encoding="utf-8") == "x"
+
+    blob_dir = tmp_path / "artifacts" / "blobs"
+    assert [path for path in blob_dir.rglob("*") if path.is_file()] == [Path(alice["artifacts"][0]["file"])]
+    with sqlite3.connect(tmp_path / "artifacts" / "artifacts.sqlite3") as conn:
+        assert conn.execute("SELECT COUNT(*) FROM blobs").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM ontologies").fetchone()[0] == 1
+        assert conn.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 2
 
 
 def test_artifact_cache_avoids_second_extraction(tmp_path):
@@ -169,6 +212,47 @@ def test_download_streams_and_enforces_max_bytes(tmp_path, monkeypatch):
         assert destination.read_bytes() == body
         with pytest.raises(ArtifactError, match="max_bytes"):
             artifacts_module._download(url, tmp_path / "downloads" / "big.csv", timeout=5, max_bytes=5)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_url_download_is_reused_from_the_index(tmp_path, monkeypatch):
+    body = b"name,role\nAlice,Engineer\n"
+    hits = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits.append(self.path)
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    monkeypatch.setattr(artifacts_module, "_check_url", lambda url: None)
+    try:
+        extractor = fake_extractor(tmp_path)
+        config_path = artifact_config(tmp_path, extractor)
+        rows = [list(row) for row in DEFAULT_ROWS]
+        rows[0][6] = f"http://127.0.0.1:{server.server_port}/team.csv"
+        make_project(tmp_path, rows=rows, config=config_path.read_text(encoding="utf-8"))
+        config = load_config(config_path)
+
+        Pipeline(config, FakeClient()).run(max_concurrency=1)
+        Pipeline(config, FakeClient()).run(max_concurrency=1)
+        assert len(hits) == 1
+        assert extractor.with_suffix(".calls").read_text(encoding="utf-8") == "x"
+
+        Pipeline(config, FakeClient(), use_cache=False).run(max_concurrency=1)
+        assert len(hits) == 2
+        assert extractor.with_suffix(".calls").read_text(encoding="utf-8") == "xx"
     finally:
         server.shutdown()
         server.server_close()
