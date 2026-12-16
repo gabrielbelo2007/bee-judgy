@@ -32,6 +32,16 @@ def test_version_changes_when_a_rubric_changes(tmp_path):
     assert evaluation_version(load_config(path)) != before
 
 
+def test_version_changes_when_base_url_changes(tmp_path):
+    path = make_project(tmp_path)
+    before = evaluation_version(load_config(path))
+    path.write_text(
+        CONFIG.replace('model = "fake-model"', 'model = "fake-model"\nbase_url = "https://example.test/v1"'),
+        encoding="utf-8",
+    )
+    assert evaluation_version(load_config(path)) != before
+
+
 def test_unknown_tiebreak_key_is_rejected(tmp_path):
     path = make_project(tmp_path, config=CONFIG.replace('tiebreak = ["-final_score", "a", "submitted"]', 'tiebreak = ["-final_score", "nope"]'))
     with pytest.raises(ConfigError, match="unknown key"):

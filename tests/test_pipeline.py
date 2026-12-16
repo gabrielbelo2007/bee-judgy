@@ -91,6 +91,36 @@ def test_repeated_malformed_output_fails_after_the_retry(tmp_path):
     assert client.calls == 8  # 2 eligible candidates x 2 criteria x 2 attempts
 
 
+def test_cache_ignores_unused_candidate_columns(tmp_path):
+    config = _config(tmp_path)
+    Pipeline(config, FakeClient()).run()
+
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[0][1] = "alice-new@example.com"
+    write_csv(config["dataset"]["path"], rows)
+
+    second = FakeClient()
+    ranking = Pipeline(config, second).run()
+    assert second.calls == []
+    alice = next(result for result in ranking if result["candidate"]["name"] == "Alice")
+    assert alice["candidate"]["email"] == "alice-new@example.com"
+
+
+def test_cache_invalidates_when_an_eligibility_field_changes(tmp_path):
+    config = _config(tmp_path)
+    Pipeline(config, FakeClient()).run()
+
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[1][4] = "withdrawn"
+    write_csv(config["dataset"]["path"], rows)
+
+    second = FakeClient()
+    ranking = Pipeline(config, second).run()
+    assert second.calls == []
+    bob = next(result for result in ranking if result["candidate"]["name"] == "Bob")
+    assert bob["decision"] == "Ineligible" and bob["selected"] is False
+
+
 def test_failed_evaluations_are_errors_and_not_cached(tmp_path):
     config = _config(tmp_path)
     ranking = Pipeline(config, FakeClient(fail=True)).run()

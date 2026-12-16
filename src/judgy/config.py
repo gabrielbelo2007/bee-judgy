@@ -19,6 +19,7 @@ DEFAULT_FAIRNESS = [
 PROVIDERS = {"gemini", "openai", "openai_compatible"}
 OPS = {"lt", "lte", "gt", "gte", "eq", "contains", "in"}
 STRATEGIES = {"top_k", "threshold", "quota", "custom"}
+PROMPT_TEMPLATE_VERSION = 2  # bump when prompt text in pipeline.py changes
 
 DEFAULT_LABELS = {
     "selected": "Selected",
@@ -312,8 +313,9 @@ def load_config(path) -> dict:
 def evaluation_version(config: dict) -> str:
     """Fingerprint of everything that changes a score, so the cache can invalidate itself."""
     payload = {
-        "schema": 2,
-        "llm": {key: config["llm"][key] for key in ("provider", "model", "temperature")},
+        "schema": 3,
+        "prompt_template": PROMPT_TEMPLATE_VERSION,
+        "llm": {key: config["llm"][key] for key in ("provider", "model", "temperature", "base_url")},
         "criteria": [
             {"id": c["id"], "weight": c["weight"], "description": c["description"], "rubric": c["rubric_text"]}
             for c in config["criteria"]

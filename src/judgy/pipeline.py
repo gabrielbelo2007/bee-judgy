@@ -193,8 +193,13 @@ Return ONLY the JSON object requested above, with no prose or markdown fences.""
         return [Send("evaluate_candidate", {"candidate": candidate}) for candidate in state["candidates"]]
 
     def _cache_key(self, candidate: dict, artifact_text: str) -> str:
-        """Content-addressed: any change to the row or its artifact evidence invalidates the scores."""
-        payload = {"candidate": candidate, "artifacts": artifact_text}
+        """Content-addressed over only the candidate fields that can change the result."""
+        fields = {field["key"] for field in self.config["dataset"]["profile_fields"]}
+        fields.update(rule["field"] for rule in self.config["eligibility"])
+        payload = {
+            "fields": {key: candidate.get(key, "") for key in sorted(fields)},
+            "artifacts": artifact_text,
+        }
         return short_hash(json.dumps(payload, sort_keys=True, ensure_ascii=False))
 
     def evaluate_candidate(self, candidate: dict) -> dict:
