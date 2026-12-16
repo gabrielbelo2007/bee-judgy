@@ -4,11 +4,11 @@ import csv
 import json
 from pathlib import Path
 
-FIELDS = ["Name", "Email", "Group", "Submitted", "Status", "Summary"]
+FIELDS = ["Name", "Email", "Group", "Submitted", "Status", "Summary", "Artifacts"]
 DEFAULT_ROWS = [
-    ["Alice", "alice@example.com", "G1", "2026-01-02", "active", "Alice summary"],
-    ["Bob", "bob@example.com", "G1", "2026-01-01", "active", "Bob summary"],
-    ["Cara", "cara@example.com", "G2", "2026-01-03", "withdrawn", "Cara summary"],
+    ["Alice", "alice@example.com", "G1", "2026-01-02", "active", "Alice summary", ""],
+    ["Bob", "bob@example.com", "G1", "2026-01-01", "active", "Bob summary", ""],
+    ["Cara", "cara@example.com", "G2", "2026-01-03", "withdrawn", "Cara summary", ""],
 ]
 
 CONFIG = """\
@@ -81,7 +81,7 @@ def write_csv(path: Path, rows) -> Path:
 
 
 def make_project(tmp_path: Path, rows=None, config: str = CONFIG) -> Path:
-    (tmp_path / "rubrics").mkdir()
+    (tmp_path / "rubrics").mkdir(exist_ok=True)
     (tmp_path / "rubrics" / "a.md").write_text("Rubric A: judged on evidence.", encoding="utf-8")
     (tmp_path / "rubrics" / "b.md").write_text("Rubric B: judged on evidence.", encoding="utf-8")
     write_csv(tmp_path / "candidates.csv", DEFAULT_ROWS if rows is None else rows)

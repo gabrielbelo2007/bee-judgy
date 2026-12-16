@@ -7,7 +7,7 @@ from judgy.config import load_config
 from judgy.errors import DatasetError
 from judgy.pipeline import Pipeline
 from judgy.reports import write_reports
-from support import FakeClient, make_project
+from support import CONFIG, DEFAULT_ROWS, FakeClient, make_project
 
 
 def _ranking(tmp_path):
@@ -44,3 +44,18 @@ def test_empty_run_is_refused(tmp_path):
     config = load_config(make_project(tmp_path))
     with pytest.raises(DatasetError, match="empty run"):
         write_reports([], config)
+
+
+def test_mapped_artifacts_column_is_not_overwritten_when_disabled(tmp_path):
+    config_text = CONFIG.replace('summary = "Summary"', 'summary = "Summary"\nartifacts = "Artifacts"')
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[1][6] = "project.txt"
+    config = load_config(make_project(tmp_path, rows=rows, config=config_text))
+    output = write_reports(Pipeline(config, FakeClient(), use_cache=False).run(), config)
+
+    with (output / "ranking.csv").open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        rows = list(reader)
+    assert "artifact_sources" not in reader.fieldnames
+    bob = next(row for row in rows if row["name"] == "Bob")
+    assert bob["artifacts"] == "project.txt"

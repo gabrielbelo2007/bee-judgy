@@ -19,3 +19,7 @@ class LLMError(JudgyError):
 
 class DecisionError(JudgyError):
     """A decision strategy or custom hook failed."""
+
+
+class ArtifactError(JudgyError):
+    """Artifact download, storage or ontology extraction failed."""

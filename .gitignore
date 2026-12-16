@@ -12,6 +12,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 
-# Generated results and local data
+# Generated results, local data and downloaded artifacts
 results/
 data/
+artifacts/

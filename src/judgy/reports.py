@@ -51,6 +51,12 @@ def _rows(results: list[dict], config: dict) -> list[dict]:
             for item in result.get("evaluations", [])
             if item.get("status") != "ok"
         )
+        if config["artifacts"]["enabled"]:
+            artifacts = result.get("artifacts", [])
+            row["artifact_sources"] = "; ".join(record.get("source", "") for record in artifacts)
+            row["artifact_errors"] = "; ".join(
+                f"{record.get('source', '')}: {record['error']}" for record in artifacts if record.get("error")
+            )
         row["duplicates_of"] = json.dumps(candidate.get("duplicates_of", []), ensure_ascii=False)
         rows.append(row)
     return rows
@@ -94,6 +100,11 @@ def _write_markdown(path: Path, results: list[dict], config: dict, counts: dict,
         scores = " | ".join("-" if _score(result, c["id"]) is None else f"{_score(result, c['id']):.1f}" for c in criteria)
         notes = result.get("blocking_reasons", []) + [item["reason"] for item in result.get("penalties", [])]
         notes += [item.get("message", "") for item in result.get("evaluations", []) if item.get("status") != "ok"]
+        notes += [
+            f"artifact {record.get('source', '')}: {record['error']}"
+            for record in result.get("artifacts", [])
+            if record.get("error")
+        ]
         cells = [str(result.get("rank") or "-"), _cell(_label(result, config)), f"{result['final_score']:.2f}"
                  if result.get("final_score") is not None else "-"]
         if group_field:
@@ -143,6 +154,13 @@ def write_reports(results: list[dict], config: dict, output_dir=None) -> Path:
         },
         "groups": group_coverage(results, group_field),
     }
+    if config["artifacts"]["enabled"]:
+        records = [record for result in results for record in result.get("artifacts", [])]
+        summary["artifacts"] = {
+            "total": len(records),
+            "extracted": sum(1 for record in records if record.get("ontology")),
+            "errors": sum(1 for record in records if record.get("error")),
+        }
     (output / "summary.json").write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
 
     details = output / "candidates"

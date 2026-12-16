@@ -55,11 +55,11 @@ def main(argv=None) -> int:
             config["llm"]["max_concurrency"] = args.concurrency
 
         client = build_client(config)
+        pipeline = Pipeline(config, client, use_cache=not args.no_cache)
         if config["llm"]["validate"]:
             print(f"Validating provider {config['llm']['model']}...")
             client.validate()
 
-        pipeline = Pipeline(config, client, use_cache=not args.no_cache)
         ranking = pipeline.run(progress=_progress(config))
         output = write_reports(ranking, config)
     except JudgyError as exc:

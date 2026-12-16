@@ -14,15 +14,18 @@ The project is **bee-judgy**; the Python package and source directory stay `judg
 ## How it works
 
 ```
-load CSV ──Send per candidate──▶ eligibility
-                                    │
-                     ineligible ────┼──────────────▶ aggregate
-                                    │
-                     eligible ──▶ criterion 1 ─┐
-                                  criterion 2 ──┼──▶ aggregate ──▶ decide ──▶ reports
-                                  criterion N ──┘
+load CSV ──▶ artifacts (optional) ──Send per candidate──▶ eligibility
+                                                            │
+                                             ineligible ────┼──────────────▶ aggregate
+                                                            │
+                                             eligible ──▶ criterion 1 ─┐
+                                                          criterion 2 ──┼──▶ aggregate ──▶ decide ──▶ reports
+                                                          criterion N ──┘
 ```
 
+- **Artifacts** (optional) download or copy candidate files and extract one
+  ontology per file with the external `ontology-anything` CLI. The compact,
+  escaped summary is stored and appended to every criterion prompt.
 - **Eligibility** runs first and is deterministic (no model). It can block a
   candidate or apply a fixed penalty.
 - **Criteria** are evaluated in parallel per candidate. Each criterion has its own
@@ -74,13 +77,65 @@ config file.
 | `group` | optional column used for grouping in reports |
 | `profile_fields` | ordered list of `{ key, label }` tables sent to the model |
 
-Only `profile_fields` reach the LLM. Names, emails, IDs or any other column not
-listed there are never sent, which keeps the judge focused on evidence and makes
-blinding easy. Values are HTML-escaped before entering the prompt, so a candidate
-cannot close the `<profile>` block and inject instructions.
+Only `profile_fields` (plus extracted artifact summaries when `[artifacts]` is
+enabled) reach the LLM. Names, emails, IDs or any other column not listed there
+are never sent, which keeps the judge focused on evidence and makes blinding easy.
+Values are HTML-escaped before entering the prompt, so a candidate cannot close
+the `<profile>` block and inject instructions.
 
 An empty CSV, a CSV with no usable rows, or a missing mapped column stops the run
 before anything is written.
+
+### `[artifacts]`
+
+Optional pipeline that turns candidate files into ontologies using the Apache-2.0
+[ontology-anything](https://github.com/gogoymh/ontology-anything) CLI. Install it
+separately (`cargo install --git https://github.com/gogoymh/ontology-anything` or
+a release binary) and point `command` at it. It is not a Python dependency, so
+the rest of bee-judgy runs without it.
+
+| Key | Meaning |
+|---|---|
+| `enabled` | default `false` |
+| `field` | mapped column containing artifact URLs/paths, separated by `;` or newlines |
+| `dir` | local artifact root, and where downloads/ontologies are stored (default `artifacts`) |
+| `command` | extractor executable (default `ontology-anything`) |
+| `offline` | default `true`: pass `--offline` (zero model calls for tables, code, JSON, etc.) |
+| `timeout` | per-download and per-extraction timeout in seconds (default `120`) |
+| `max_bytes` | max size per artifact (default `20000000`) |
+| `max_files` | max artifacts processed per candidate (default `2`) |
+
+Artifact values can be:
+
+- **Local files** resolved inside `artifacts.dir`; paths escaping that directory
+  are rejected.
+- **Public `http(s)` URLs**, downloaded into `artifacts.dir`. Private, loopback
+  and link-local addresses are rejected before and during redirects; size and
+  time are bounded.
+
+Files are stored under `artifacts.dir/<candidate-id>/`, next to the extracted
+property-graph JSON. Records include source, stored file, ontology path, content
+hash, entity/relation counts and any error. Caching is content-addressed; local
+files are recopied each run, and `--no-cache` re-downloads/re-extracts.
+
+All three uses work together:
+
+1. **Stored** automatically, counted in `summary.json`, listed as
+   `artifact_sources`/`artifact_errors` in the ranking CSV, and included in each
+   `candidates/<id>.json`.
+2. **Extra evidence** for every criterion: a bounded, HTML-escaped summary (up to
+   15 entities and 20 relations per artifact) is appended under `<artifacts>` in
+   the prompt.
+3. **Dedicated criterion**: add another `[[criteria]]` entry and rebalance weights
+   to 1.0. `examples/rubrics/artifacts.md` is a starting rubric; see the commented
+   block in `config.example.toml`.
+
+Per-artifact download or extraction failures are recorded and the run continues.
+A missing extractor when artifacts are enabled stops the run before any LLM call.
+
+`offline = true` does not extract prose from PDFs or images; set
+`offline = false` (ontology-anything then uses its own `OPENROUTER_API_KEY`) if
+you need that.
 
 ### `[[criteria]]`
 
@@ -212,6 +267,7 @@ src/judgy/
   brand.py           shared name, bee mark and tagline
   config.py          TOML loading and validation
   dataset.py         CSV mapping, dedupe, profile rendering
+  artifacts.py       download/copy artifacts and extract ontologies
   rules.py           deterministic eligibility
   llm.py             provider adapter and JSON parsing
   pipeline.py        LangGraph wiring and cache use
@@ -219,7 +275,7 @@ src/judgy/
   decision.py        ranking and strategies
   reports.py         CSV, Markdown, JSON output
   cache.py           atomic content-addressed cache
-tests/               41 tests, no network or API key required
+tests/               51 tests, no external network or API key required
 ```
 
 ## Development
@@ -228,11 +284,12 @@ tests/               41 tests, no network or API key required
 uv run pytest
 ```
 
-The pipeline test uses a fake judge, so the whole flow runs offline.
+The pipeline tests use a fake judge and fake artifact extractor, so the whole flow
+runs offline.
 
 ## Privacy
 
-Use synthetic or consented data. Keep real candidate data, `.env` files and
-generated reports out of version control; the provided `.gitignore` covers
-`data/`, `results/`, `.env` and `config.toml`. The bundled example is entirely
-fictional.
+Use synthetic or consented data. Keep real candidate data, `.env` files,
+downloaded artifacts and generated reports out of version control; the provided
+`.gitignore` covers `data/`, `results/`, `artifacts/`, `.env` and `config.toml`.
+The bundled example is entirely fictional.

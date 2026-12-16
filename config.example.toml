@@ -19,6 +19,7 @@ years = "Years of experience"
 summary = "Summary"
 portfolio = "Portfolio"
 interest = "Area of interest"
+artifacts = "Artifacts"
 
 # Exactly the fields the judge sees. Anything not listed here never reaches the LLM.
 [[dataset.profile_fields]]
@@ -55,6 +56,14 @@ id = "c3"
 description = "Communication and context"
 weight = 0.2
 rubric = "examples/rubrics/communication.md"
+
+# To score artifact evidence as its own criterion, add a fourth rubric and
+# rebalance the weights back to 1.0:
+# [[criteria]]
+# id = "c4"
+# description = "Artifact evidence"
+# weight = 0.2
+# rubric = "examples/rubrics/artifacts.md"
 
 # Deterministic rules, checked before any LLM call.
 [[eligibility]]
@@ -93,3 +102,16 @@ tiebreak = ["-final_score", "c1", "submitted_at"]
 
 [output]
 dir = "results"
+
+# Optional: download/copy candidate files and turn them into ontologies with the
+# external ontology-anything CLI. Values in the artifacts column are separated
+# by semicolons or newlines; local paths are relative to `dir`.
+# [artifacts]
+# enabled = true
+# field = "artifacts"
+# dir = "artifacts"
+# command = "ontology-anything"
+# offline = true
+# timeout = 120
+# max_bytes = 20000000
+# max_files = 2

@@ -248,6 +248,26 @@ def load_config(path) -> dict:
     _require(isinstance(cache_enabled, bool), "cache.enabled must be true or false")
     cache_dir = _path(base, cache["dir"], "cache.dir") if "dir" in cache else output_dir / "cache"
 
+    artifacts = data.get("artifacts", {})
+    _require(isinstance(artifacts, dict), "artifacts must be a table")
+    artifacts_enabled = artifacts.get("enabled", False)
+    _require(isinstance(artifacts_enabled, bool), "artifacts.enabled must be true or false")
+    artifacts_field = artifacts.get("field")
+    if artifacts_field is not None:
+        _require(isinstance(artifacts_field, str) and artifacts_field in columns,
+                 "artifacts.field must be a mapped column")
+    if artifacts_enabled:
+        _require(artifacts_field is not None, "artifacts.field is required when artifacts are enabled")
+    artifacts_command = artifacts.get("command", "ontology-anything")
+    _require(isinstance(artifacts_command, str) and artifacts_command.strip(),
+             "artifacts.command must be a non-empty string")
+    artifacts_dir = _path(base, artifacts.get("dir", "artifacts"), "artifacts.dir")
+    artifacts_offline = artifacts.get("offline", True)
+    _require(isinstance(artifacts_offline, bool), "artifacts.offline must be true or false")
+    artifacts_timeout = _integer(artifacts, "timeout", "artifacts", default=120, minimum=1)
+    artifacts_max_bytes = _integer(artifacts, "max_bytes", "artifacts", default=20_000_000, minimum=1)
+    artifacts_max_files = _integer(artifacts, "max_files", "artifacts", default=2, minimum=1)
+
     return {
         "config_path": config_path,
         "base_dir": base,
@@ -276,13 +296,23 @@ def load_config(path) -> dict:
         "decision": decision_cfg,
         "output": {"dir": output_dir, "labels": labels},
         "cache": {"enabled": cache_enabled, "dir": cache_dir},
+        "artifacts": {
+            "enabled": artifacts_enabled,
+            "field": artifacts_field,
+            "dir": artifacts_dir,
+            "command": artifacts_command.strip(),
+            "offline": artifacts_offline,
+            "timeout": artifacts_timeout,
+            "max_bytes": artifacts_max_bytes,
+            "max_files": artifacts_max_files,
+        },
     }
 
 
 def evaluation_version(config: dict) -> str:
     """Fingerprint of everything that changes a score, so the cache can invalidate itself."""
     payload = {
-        "schema": 1,
+        "schema": 2,
         "llm": {key: config["llm"][key] for key in ("provider", "model", "temperature")},
         "criteria": [
             {"id": c["id"], "weight": c["weight"], "description": c["description"], "rubric": c["rubric_text"]}

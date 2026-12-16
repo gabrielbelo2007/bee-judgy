@@ -1,8 +1,8 @@
-Full name,Email,Team,Submitted at,Status,Years of experience,Summary,Portfolio,Area of interest
-Ana Lima,ana@example.com,Aurora,2026-01-02T10:00,active,4,"Built a scheduling tool used by a 12-person clinic; rewrote the sync layer after it lost bookings.","https://example.com/ana",Backend
-Bruno Costa,bruno@example.com,Aurora,2026-01-03T09:30,active,2,"Maintains a small open-source CLI for database migrations. Still learning distributed systems.","https://example.com/bruno",Tooling
-Carla Souza,carla@example.com,Boreal,2026-01-01T14:15,active,6,"Led a payments integration at a mid-size retailer; wrote the retry and reconciliation design.","https://example.com/carla",Fintech
-Diego Nunes,diego@example.com,Boreal,2026-01-04T11:45,withdrawn,3,"Prototyped a computer vision pipeline for crop inspection.","",Computer vision
-Elisa Prado,elisa@example.com,Cirrus,2026-01-05T08:20,incomplete,1,"Completed two web development courses and built a portfolio page.","https://example.com/elisa",Frontend
-Felipe Rocha,felipe@example.com,Cirrus,2026-01-06T16:05,active,5,"Migrated an internal reporting service from cron jobs to a queue; cut failed runs from weekly to rare.","https://example.com/felipe",Infrastructure
-Ana Lima,ana@example.com,Aurora,2026-01-08T12:00,active,4,"Built a scheduling tool used by a 12-person clinic; rewrote the sync layer after it lost bookings. Also mentors two juniors.","https://example.com/ana",Backend
+Full name,Email,Team,Submitted at,Status,Years of experience,Summary,Portfolio,Area of interest,Artifacts
+Ana Lima,ana@example.com,Aurora,2026-01-02T10:00,active,4,"Built a scheduling tool used by a 12-person clinic; rewrote the sync layer after it lost bookings.","https://example.com/ana",Backend,
+Bruno Costa,bruno@example.com,Aurora,2026-01-03T09:30,active,2,"Maintains a small open-source CLI for database migrations. Still learning distributed systems.","https://example.com/bruno",Tooling,
+Carla Souza,carla@example.com,Boreal,2026-01-01T14:15,active,6,"Led a payments integration at a mid-size retailer; wrote the retry and reconciliation design.","https://example.com/carla",Fintech,
+Diego Nunes,diego@example.com,Boreal,2026-01-04T11:45,withdrawn,3,"Prototyped a computer vision pipeline for crop inspection.","",Computer vision,
+Elisa Prado,elisa@example.com,Cirrus,2026-01-05T08:20,incomplete,1,"Completed two web development courses and built a portfolio page.","https://example.com/elisa",Frontend,
+Felipe Rocha,felipe@example.com,Cirrus,2026-01-06T16:05,active,5,"Migrated an internal reporting service from cron jobs to a queue; cut failed runs from weekly to rare.","https://example.com/felipe",Infrastructure,
+Ana Lima,ana@example.com,Aurora,2026-01-08T12:00,active,4,"Built a scheduling tool used by a 12-person clinic; rewrote the sync layer after it lost bookings. Also mentors two juniors.","https://example.com/ana",Backend,
