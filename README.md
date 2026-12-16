@@ -328,7 +328,7 @@ src/judgy/
   decision.py        ranking and strategies
   reports.py         CSV, Markdown, JSON output
   cache.py           atomic content-addressed cache
-tests/               70 tests, no external network or API key required
+tests/               103 tests (unit + Hypothesis property tests), offline
 ```
 
 ## Development
@@ -339,7 +339,20 @@ uv run pytest -q
 uv build
 ```
 
-CI runs the same tests and builds the package on every push and pull request
+Property-based tests use Hypothesis and run as part of `pytest`. Mutation
+testing is configured in `pyproject.toml` for the core modules (`text`, `rules`,
+`scoring`, `llm`, `decision`) and runs offline in under a minute:
+
+```bash
+uv run mutmut run --max-children 4
+uv run mutmut export-cicd-stats
+```
+
+Current mutation score: 421/424 killed. The three survivors are equivalent
+mutants of the pre-normalized rule cache in `src/judgy/rules.py` that only
+recompute the same normalized value.
+
+CI runs the test suite and builds the package on every push and pull request
 (`.github/workflows/ci.yml`). The pipeline tests use a fake judge and fake
 artifact extractor, so the whole flow runs offline. A real end-to-end run requires
 a provider API key (and `ontology-anything` only if `[artifacts]` is enabled).

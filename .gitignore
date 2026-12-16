@@ -8,6 +8,8 @@ __pycache__/
 *.py[cod]
 .pytest_cache/
 .ruff_cache/
+.hypothesis/
+mutants/
 
 # Generated results, local data and downloaded artifacts
 results/

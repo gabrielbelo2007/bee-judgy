@@ -17,6 +17,8 @@ bee-judgy = "judgy.cli:main"
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.177.0",
+    "mutmut>=3.10.0",
     "pytest>=9.0.3",
 ]
 
@@ -30,3 +32,28 @@ packages = ["src/judgy"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.mutmut]
+source_paths = ["src/judgy"]
+only_mutate = [
+    "src/judgy/text.py",
+    "src/judgy/rules.py",
+    "src/judgy/scoring.py",
+    "src/judgy/llm.py",
+    "src/judgy/decision.py",
+]
+pytest_add_cli_args_test_selection = [
+    "tests/test_properties.py",
+    "tests/test_rules.py",
+    "tests/test_scoring.py",
+    "tests/test_llm.py",
+    "tests/test_decision.py",
+]
+disable_mutation_types = [
+    "string.lower",
+    "string.upper",
+    "string.wrap",
+    "string.method.swap",
+    "lambda",
+    "match",
+]

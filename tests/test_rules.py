@@ -1,3 +1,5 @@
+import pytest
+
 from judgy.rules import check_eligibility, normalize_rule
 
 RULES = [
@@ -37,6 +39,26 @@ def test_penalties_add_up():
 def test_missing_field_does_not_match():
     result = check_eligibility({"status": "", "years": "", "track": ""}, RULES)
     assert result["eligible"] is True
+
+
+def test_missing_field_does_not_match_the_literal_none():
+    rule = {"field": "missing", "op": "eq", "value": "none", "action": "block",
+            "reason": "blocked", "points": 0.0}
+    result = check_eligibility({}, [rule])
+    assert result["eligible"] is True
+
+
+def test_unknown_operator_is_an_error():
+    rule = {"field": "status", "op": "nope", "value": "x", "action": "block",
+            "reason": "blocked", "points": 0.0}
+    with pytest.raises(ValueError, match="Unknown operator: nope"):
+        check_eligibility({"status": "x"}, [rule])
+
+
+def test_penalty_rounds_to_two_decimals():
+    rule = {"field": "status", "op": "eq", "value": "active", "action": "penalty",
+            "reason": "penalty", "points": 0.126}
+    assert check_eligibility({"status": "active"}, [rule])["penalty"] == 0.13
 
 
 def test_pre_normalized_rules_match_the_same():
