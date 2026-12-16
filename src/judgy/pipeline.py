@@ -111,14 +111,26 @@ Evaluate criterion "{criterion["id"]}" and return JSON:
                 "weight": criterion["weight"],
                 "status": "ok",
             }
-            try:
-                text = self.client.complete(
-                    self._system_prompt(criterion),
-                    self._user_prompt(state["candidate"], criterion, state.get("artifact_text", "")),
-                )
-                evaluation.update(parse_evaluation(text))
-            except Exception as exc:
-                evaluation = {**evaluation, "status": "error", "message": str(exc)}
+            system = self._system_prompt(criterion)
+            user = self._user_prompt(state["candidate"], criterion, state.get("artifact_text", ""))
+            # One repair attempt for malformed model output; provider errors use their own retries.
+            for attempt in range(2):
+                try:
+                    text = self.client.complete(system, user)
+                except Exception as exc:
+                    evaluation.update(status="error", message=str(exc))
+                    break
+                try:
+                    evaluation.update(parse_evaluation(text))
+                    break
+                except ValueError as exc:
+                    if attempt == 0:
+                        user = f"""{user}
+
+Your previous output was rejected: {exc}
+Return ONLY the JSON object requested above, with no prose or markdown fences."""
+                    else:
+                        evaluation.update(status="error", message=str(exc))
             return {"evaluations": [evaluation]}
 
         return evaluate

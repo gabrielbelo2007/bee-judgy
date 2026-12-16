@@ -50,6 +50,47 @@ def test_cache_invalidates_when_a_candidate_changes(tmp_path):
     assert len(second.calls) == 2  # only Alice's two criteria are re-evaluated
 
 
+def test_malformed_judge_output_is_retried_once(tmp_path):
+    class RepairingClient:
+        def __init__(self):
+            self.calls = []
+            self.repaired = False
+
+        def complete(self, system, user):
+            self.calls.append(user)
+            if not self.repaired and 'Evaluate criterion "a"' in user and "Alice summary" in user:
+                self.repaired = True
+                return '{"rationale": "missing score"}'
+            score = 8.0 if 'Evaluate criterion "a"' in user else 6.0
+            return json.dumps({"score": score, "rationale": "because", "evidence": ["e"], "red_flags": []})
+
+    config = _config(tmp_path)
+    client = RepairingClient()
+    ranking = Pipeline(config, client, use_cache=False).run(max_concurrency=1)
+    assert all(result["status"] == "ok" for result in ranking)
+    alice = next(result for result in ranking if result["candidate"]["name"] == "Alice")
+    assert alice["final_score"] == 7.2
+    assert len(client.calls) == 5
+    assert any("previous output was rejected" in call for call in client.calls)
+
+
+def test_repeated_malformed_output_fails_after_the_retry(tmp_path):
+    class BadClient:
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, system, user):
+            self.calls += 1
+            return '{"rationale": "missing score"}'
+
+    config = _config(tmp_path)
+    client = BadClient()
+    ranking = Pipeline(config, client, use_cache=False).run(max_concurrency=1)
+    failed = [result for result in ranking if result["status"] == "error"]
+    assert len(failed) == 2
+    assert client.calls == 8  # 2 eligible candidates x 2 criteria x 2 attempts
+
+
 def test_failed_evaluations_are_errors_and_not_cached(tmp_path):
     config = _config(tmp_path)
     ranking = Pipeline(config, FakeClient(fail=True)).run()
