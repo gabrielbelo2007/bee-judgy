@@ -1,0 +1,173 @@
+{
+  "id": "a5a28ca0a0c4",
+  "candidate": {
+    "equipe": "Equipe Mangue",
+    "ods": "ODS 6 - Agua e Saneamento",
+    "submitted_at": "2026-04-10T19:15",
+    "ods_formalizado": "sim",
+    "entrega_no_prazo": "sim",
+    "artefatos_acessiveis": "sim",
+    "presenca_banca": "sim",
+    "wrapper_trivial": "nao",
+    "recorte_problema": "Detecção precoce de vazamentos e contaminação em estações comunitárias de tratamento de água.",
+    "arquitetura_paradigma": "Modelo de séries temporais (Isolation Forest + regressão quantílica) em microcontroladores ESP32/gateway local, dispensando modelos generativos.",
+    "pesquisa_adrs": "3 ADRs com revisão bibliográfica sobre detecção de anomalias em telemetria hidráulica e justificativa de descarte de LSTM por restrição de memória.",
+    "viabilidade_custos": "Custos de gateway (~R$ 180/unidade) e tráfego LoRaWAN quantificados; latência de alerta abaixo de 5s; pequenas lacunas na projeção para 500 estações.",
+    "etica_lgpd_falhas": "Dados puramente operacionais sem PII; política de retenção mínima (LGPD) e alarme redundante com operador local quando sensor falha.",
+    "repositorio_diagrama": "README bem estruturado e diagrama de fluxo claro; falta apenas padronizar nomes de dois módulos entre o texto e a figura.",
+    "declaracao_ia": "Declara uso de ChatGPT na revisão textual do README e geração de rascunhos de ADR, validados manualmente contra datasheets dos sensores.",
+    "apresentacao_agora": "Apresentação clara e organizada em 7m40s pelos integrantes sorteados, com apoio pontual nas notas dos slides na seção de telemetria.",
+    "elemento_didatico": "Analogia visual de 'estetoscópio na tubulação' com gráfico animado de desvio de pressão em tempo real.",
+    "sabatina_defesa": "Integrante sorteado defendeu bem o corte de LSTM e os limites do Isolation Forest, hesitando apenas em detalhe de calibração multi-sazonal.",
+    "coerencia_sabatina": "Pequena diferença de nomenclatura de fila (MQTT vs. buffer local), sem contradição arquitetural relevante.",
+    "id": "a5a28ca0a0c4",
+    "duplicates_of": []
+  },
+  "status": "ok",
+  "eligible": true,
+  "blocking_reasons": [],
+  "penalty": 0,
+  "penalties": [],
+  "criteria_scores": {
+    "c1_1": 9.0,
+    "c1_2": 8.0,
+    "c2_1": 7.5,
+    "c2_2": 8.5,
+    "c3_1": 7.5,
+    "c3_2": 8.0,
+    "c4_1": 7.5,
+    "c4_2": 8.5,
+    "c5_1": 7.8,
+    "c5_2": 8.0
+  },
+  "final_score": 8.07,
+  "evaluations": [
+    {
+      "criterion_id": "c1_1",
+      "weight": 0.15,
+      "status": "ok",
+      "score": 9.0,
+      "rationale": "Excelente parcimônia ao adotar Isolation Forest + regressão quantílica em microcontroladores.",
+      "evidence": [
+        "Dispensa modelos generativos pesados em telemetria embarcada."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c1_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 8.0,
+      "rationale": "Boa revisão bibliográfica em telemetria hidráulica e 3 ADRs coerentes com descarte justificado de LSTM.",
+      "evidence": [
+        "Justifica descarte de LSTM por restrição de memória no ESP32."
+      ],
+      "red_flags": [
+        "ADRs poderiam aprofundar comparação com outros detectores leves."
+      ]
+    },
+    {
+      "criterion_id": "c2_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 7.5,
+      "rationale": "Custos de gateway e tráfego LoRaWAN quantificados, mas falta detalhar gargalos em escala maior.",
+      "evidence": [
+        "Latência de alerta abaixo de 5s dentro das restrições do cenário."
+      ],
+      "red_flags": [
+        "Projeção de custos para 500 estações apresenta lacunas."
+      ]
+    },
+    {
+      "criterion_id": "c2_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 8.5,
+      "rationale": "Dados puramente operacionais sem PII, retenção mínima (LGPD) e alarme redundante em falha de sensor.",
+      "evidence": [
+        "Previsão de redundância operacional junto ao operador local."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c3_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 7.5,
+      "rationale": "README estruturado e diagrama claro, com pequenas inconsistências de nomenclatura entre módulos.",
+      "evidence": [
+        "Fluxo principal compreensível no repositório."
+      ],
+      "red_flags": [
+        "Nomes de dois módulos divergem entre texto e diagrama."
+      ]
+    },
+    {
+      "criterion_id": "c3_2",
+      "weight": 0.05,
+      "status": "ok",
+      "score": 8.0,
+      "rationale": "Declaração honesta do uso de IA para revisão textual e validação contra datasheets dos sensores.",
+      "evidence": [
+        "Validação técnica manual confirmada contra especificações de hardware."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c4_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 7.5,
+      "rationale": "Apresentação clara e dentro do tempo (7m40s), com apoio pontual nas notas dos slides.",
+      "evidence": [
+        "Boa organização expositiva dos integrantes sorteados."
+      ],
+      "red_flags": [
+        "Apoio excessivo em leitura durante o bloco de telemetria."
+      ]
+    },
+    {
+      "criterion_id": "c4_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 8.5,
+      "rationale": "Analogia visual de 'estetoscópio na tubulação' ajuda a explicar desvios de pressão.",
+      "evidence": [
+        "Gráfico animado ilustra claramente o limiar de anomalia."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c5_1",
+      "weight": 0.15,
+      "status": "ok",
+      "score": 7.8,
+      "rationale": "Integrante sorteado defendeu bem o corte de LSTM, hesitando apenas em calibração multi-sazonal.",
+      "evidence": [
+        "Sustentou as limitações principais do Isolation Forest."
+      ],
+      "red_flags": [
+        "Vacilou em detalhe secundário de recalibração sazonal."
+      ]
+    },
+    {
+      "criterion_id": "c5_2",
+      "weight": 0.05,
+      "status": "ok",
+      "score": 8.0,
+      "rationale": "Coerência geral mantida entre sabatina e artefato, com pequena divergência terminológica de fila.",
+      "evidence": [
+        "Arquitetura geral descrita na sabatina bate com o README."
+      ],
+      "red_flags": [
+        "Terminologia MQTT vs. buffer local diferiu levemente."
+      ]
+    }
+  ],
+  "model": "gemini-2.5-flash",
+  "version": "90deb9e0c323",
+  "rank": 2,
+  "selected": true,
+  "decision": "Aprovada"
+}

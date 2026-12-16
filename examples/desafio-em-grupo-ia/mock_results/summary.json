@@ -1,0 +1,86 @@
+{
+  "evaluation_date": "2026-12-16T00:04:27.335964+00:00",
+  "model": "gemini-2.5-flash",
+  "version": "90deb9e0c323",
+  "total_candidates": 6,
+  "decisions": {
+    "Aprovada": 3,
+    "Não aprovada": 1,
+    "Eliminada na triagem": 2
+  },
+  "cutoff_score": 7.15,
+  "criteria": {
+    "c1_1": {
+      "description": "1.1 Adequação do Paradigma de IA e Parcimônia Técnica",
+      "weight": 0.15
+    },
+    "c1_2": {
+      "description": "1.2 Profundidade de Pesquisa, Arquitetura e ADRs",
+      "weight": 0.1
+    },
+    "c2_1": {
+      "description": "2.1 Viabilidade Técnica, Custos e Restrições Operacionais",
+      "weight": 0.1
+    },
+    "c2_2": {
+      "description": "2.2 Ética, Privacidade (LGPD) e Mitigação de Falhas",
+      "weight": 0.1
+    },
+    "c3_1": {
+      "description": "3.1 Clareza do Repositório, README e Diagrama",
+      "weight": 0.1
+    },
+    "c3_2": {
+      "description": "3.2 Transparência e Criticidade no Uso de IA no Desenvolvimento",
+      "weight": 0.05
+    },
+    "c4_1": {
+      "description": "4.1 Clareza Expositiva, Ritmo e Gestão de Tempo",
+      "weight": 0.1
+    },
+    "c4_2": {
+      "description": "4.2 Elemento Didático Ágora",
+      "weight": 0.1
+    },
+    "c5_1": {
+      "description": "5.1 Sustentação de Trade-offs e Domínio Arquitetural",
+      "weight": 0.15
+    },
+    "c5_2": {
+      "description": "5.2 Coerência com o Artefato Submetido",
+      "weight": 0.05
+    }
+  },
+  "groups": {
+    "ODS 11 - Cidades Sustentaveis": {
+      "total": 1,
+      "eligible": 0,
+      "selected": 0
+    },
+    "ODS 2 - Fome Zero": {
+      "total": 1,
+      "eligible": 1,
+      "selected": 1
+    },
+    "ODS 3 - Saude e Bem-Estar": {
+      "total": 1,
+      "eligible": 1,
+      "selected": 0
+    },
+    "ODS 4 - Educacao de Qualidade": {
+      "total": 1,
+      "eligible": 1,
+      "selected": 1
+    },
+    "ODS 6 - Agua e Saneamento": {
+      "total": 1,
+      "eligible": 1,
+      "selected": 1
+    },
+    "ODS 8 - Trabalho Decente": {
+      "total": 1,
+      "eligible": 0,
+      "selected": 0
+    }
+  }
+}

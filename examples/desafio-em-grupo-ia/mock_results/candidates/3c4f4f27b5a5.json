@@ -1,0 +1,169 @@
+{
+  "id": "3c4f4f27b5a5",
+  "candidate": {
+    "equipe": "Equipe Recife-AI",
+    "ods": "ODS 3 - Saude e Bem-Estar",
+    "submitted_at": "2026-04-10T21:00",
+    "ods_formalizado": "sim",
+    "entrega_no_prazo": "sim",
+    "artefatos_acessiveis": "sim",
+    "presenca_banca": "sim",
+    "wrapper_trivial": "nao",
+    "recorte_problema": "Priorização de filas de exames de imagem dermatológicos em unidades básicas de saúde.",
+    "arquitetura_paradigma": "Ensemble de modelo discriminativo ConvNeXt-Tiny calibrado + XGBoost para metadados clínicos, com triagem baseada em risco.",
+    "pesquisa_adrs": "3 ADRs detalhados comparando calibração Platt vs. Temperature Scaling, referências ISIC e benchmarks de sensibilidade.",
+    "viabilidade_custos": "Estimativas básicas de GPU T4 sob demanda (R$ 190/mês) e SLA de 2 minutos, sem detalhar gargalos em picos sazonais.",
+    "etica_lgpd_falhas": "Identifica consentimento explícito (LGPD), viés por fototipo de pele e fallback médico, ainda que pouco detalhado operacionalmente.",
+    "repositorio_diagrama": "Repositório bem organizado com README completo, diagrama de sequência e fluxo de dados rastreável.",
+    "declaracao_ia": "Declara ferramentas de IA com resumo de validação clínica simulada e revisão por dois membros.",
+    "apresentacao_agora": "Apresentação clara em 7m50s pelos dois sorteados, porém com ritmo irregular e leitura parcial de slides.",
+    "elemento_didatico": "Analogia funcional de 'triagem por pulseira de risco', parcialmente integrada à explicação da calibração.",
+    "sabatina_defesa": "Integrante sorteado na sabatina não soube explicar por que escolheram ConvNeXt-Tiny nem como calibraram o limiar; respostas vagas e contraditórias.",
+    "coerencia_sabatina": "Na sabatina afirmou usar um único LLM multimodal na nuvem, contradizendo frontalmente o ensemble ConvNeXt-Tiny + XGBoost documentado no README e ADRs.",
+    "id": "3c4f4f27b5a5",
+    "duplicates_of": []
+  },
+  "status": "ok",
+  "eligible": true,
+  "blocking_reasons": [],
+  "penalty": 0,
+  "penalties": [],
+  "criteria_scores": {
+    "c1_1": 8.5,
+    "c1_2": 8.5,
+    "c2_1": 6.5,
+    "c2_2": 7.0,
+    "c3_1": 8.5,
+    "c3_2": 8.0,
+    "c4_1": 6.5,
+    "c4_2": 6.5,
+    "c5_1": 1.5,
+    "c5_2": 0.0
+  },
+  "final_score": 6.25,
+  "evaluations": [
+    {
+      "criterion_id": "c1_1",
+      "weight": 0.15,
+      "status": "ok",
+      "score": 8.5,
+      "rationale": "Excelente escolha discriminativa (ConvNeXt-Tiny calibrado + XGBoost) evitando LLMs pesados.",
+      "evidence": [
+        "Arquitetura híbrida enxuta e interpretável para triagem clínica."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c1_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 8.5,
+      "rationale": "3 ADRs bem fundamentados comparando métodos de calibração e referências ISIC.",
+      "evidence": [
+        "Comparação explícita entre Platt e Temperature Scaling."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c2_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 6.5,
+      "rationale": "Estimativa básica de GPU T4 (R$ 190/mês) e SLA de 2 minutos, sem modelar picos sazonais.",
+      "evidence": [
+        "Orçamento compatível com cenário de UBS."
+      ],
+      "red_flags": [
+        "Falta análise de gargalo em filas sazonais."
+      ]
+    },
+    {
+      "criterion_id": "c2_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 7.0,
+      "rationale": "Identifica LGPD, viés por fototipo e fallback médico, com detalhamento operacional moderado.",
+      "evidence": [
+        "Prevê revisão médica obrigatória."
+      ],
+      "red_flags": [
+        "Protocolo operacional de auditoria de viés pouco detalhado."
+      ]
+    },
+    {
+      "criterion_id": "c3_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 8.5,
+      "rationale": "Repositório bem organizado com README completo, diagrama de sequência e fluxo rastreável.",
+      "evidence": [
+        "Documentação técnica clara e consistente."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c3_2",
+      "weight": 0.05,
+      "status": "ok",
+      "score": 8.0,
+      "rationale": "Declara ferramentas de IA e resume a validação clínica simulada conduzida por dois membros.",
+      "evidence": [
+        "Revisão em dupla documentada."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c4_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 6.5,
+      "rationale": "Apresentação dentro do tempo (7m50s), porém com ritmo irregular e leitura parcial de slides.",
+      "evidence": [
+        "Linguagem acessível para contextualizar triagem médica."
+      ],
+      "red_flags": [
+        "Leitura parcial de slides comprometeu fluidez."
+      ]
+    },
+    {
+      "criterion_id": "c4_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 6.5,
+      "rationale": "Analogia funcional de pulseira de risco, pouco integrada à explicação da calibração.",
+      "evidence": [
+        "Auxilia na compreensão da priorização de fila."
+      ],
+      "red_flags": [
+        "Conexão superficial com o conceito técnico central."
+      ]
+    },
+    {
+      "criterion_id": "c5_1",
+      "weight": 0.15,
+      "status": "ok",
+      "score": 1.5,
+      "rationale": "Integrante sorteado não soube explicar escolhas fundamentais (ConvNeXt-Tiny e calibração).",
+      "evidence": [],
+      "red_flags": [
+        "Falta de domínio coletivo na sabatina; respostas vagas e contraditórias."
+      ]
+    },
+    {
+      "criterion_id": "c5_2",
+      "weight": 0.05,
+      "status": "ok",
+      "score": 0.0,
+      "rationale": "Contradição grave: afirmou usar LLM multimodal na nuvem, contrariando o ensemble documentado.",
+      "evidence": [],
+      "red_flags": [
+        "Defesa oral incompatível com README, ADRs e diagrama submetidos."
+      ]
+    }
+  ],
+  "model": "gemini-2.5-flash",
+  "version": "90deb9e0c323",
+  "rank": 4,
+  "selected": false,
+  "decision": "Não aprovada"
+}

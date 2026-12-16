@@ -1,0 +1,209 @@
+# Configuração do Desafio em Grupo — Equipe de Inteligência Artificial (Ligia / PS '27)
+# Baseado em rubricas-internas/sections/desafio-em-grupo-ia.tex.
+# Escala de cada critério: 0-10 no motor bee-judgy; os pesos somam 1.00 (= 100 pontos).
+
+[dataset]
+path = "teams.mock.csv"
+id_fields = ["equipe"]
+dedupe_by = ["equipe"]
+submitted_at = "submitted_at"
+group = "ods"
+
+[dataset.columns]
+equipe = "Equipe"
+ods = "ODS"
+submitted_at = "Submetido em"
+ods_formalizado = "ODS formalizado na pre-fase"
+entrega_no_prazo = "Entrega no prazo (Dia 4)"
+artefatos_acessiveis = "Artefatos obrigatorios acessiveis"
+presenca_banca = "Presenca na banca (Dia 5)"
+wrapper_trivial = "Wrapper trivial de API comercial"
+recorte_problema = "Recorte do problema"
+arquitetura_paradigma = "Arquitetura e paradigma de IA"
+pesquisa_adrs = "Pesquisa e ADRs"
+viabilidade_custos = "Viabilidade, custos e restricoes"
+etica_lgpd_falhas = "Etica, LGPD e mitigacao de falhas"
+repositorio_diagrama = "Repositorio, README e diagrama"
+declaracao_ia = "Declaracao de uso de IA"
+apresentacao_agora = "Apresentacao Agora (ritmo e tempo)"
+elemento_didatico = "Elemento didatico Agora"
+sabatina_defesa = "Defesa tecnica na sabatina"
+coerencia_sabatina = "Coerencia entre sabatina e artefato"
+
+# Apenas evidências técnicas e da banca chegam ao juiz (nome da equipe e flags de triagem ficam de fora).
+[[dataset.profile_fields]]
+key = "ods"
+label = "ODS selecionado"
+
+[[dataset.profile_fields]]
+key = "recorte_problema"
+label = "Recorte do problema"
+
+[[dataset.profile_fields]]
+key = "arquitetura_paradigma"
+label = "Arquitetura e paradigma de IA"
+
+[[dataset.profile_fields]]
+key = "pesquisa_adrs"
+label = "Pesquisa e ADRs"
+
+[[dataset.profile_fields]]
+key = "viabilidade_custos"
+label = "Viabilidade, custos e restrições"
+
+[[dataset.profile_fields]]
+key = "etica_lgpd_falhas"
+label = "Ética, LGPD e mitigação de falhas"
+
+[[dataset.profile_fields]]
+key = "repositorio_diagrama"
+label = "Repositório, README e diagrama"
+
+[[dataset.profile_fields]]
+key = "declaracao_ia"
+label = "Declaração de uso de IA"
+
+[[dataset.profile_fields]]
+key = "apresentacao_agora"
+label = "Apresentação Ágora (ritmo e tempo)"
+
+[[dataset.profile_fields]]
+key = "elemento_didatico"
+label = "Elemento didático Ágora"
+
+[[dataset.profile_fields]]
+key = "sabatina_defesa"
+label = "Defesa técnica na sabatina"
+
+[[dataset.profile_fields]]
+key = "coerencia_sabatina"
+label = "Coerência entre sabatina e artefato"
+
+# 10 subcritérios (pesos somam 1.00 = 100 pontos da rubrica original).
+[[criteria]]
+id = "c1_1"
+description = "1.1 Adequação do Paradigma de IA e Parcimônia Técnica"
+weight = 0.15
+rubric = "rubrics/c1_1_paradigma_parcimonia.md"
+
+[[criteria]]
+id = "c1_2"
+description = "1.2 Profundidade de Pesquisa, Arquitetura e ADRs"
+weight = 0.10
+rubric = "rubrics/c1_2_pesquisa_arquitetura_adrs.md"
+
+[[criteria]]
+id = "c2_1"
+description = "2.1 Viabilidade Técnica, Custos e Restrições Operacionais"
+weight = 0.10
+rubric = "rubrics/c2_1_viabilidade_custos.md"
+
+[[criteria]]
+id = "c2_2"
+description = "2.2 Ética, Privacidade (LGPD) e Mitigação de Falhas"
+weight = 0.10
+rubric = "rubrics/c2_2_etica_lgpd_falhas.md"
+
+[[criteria]]
+id = "c3_1"
+description = "3.1 Clareza do Repositório, README e Diagrama"
+weight = 0.10
+rubric = "rubrics/c3_1_repositorio_readme_diagrama.md"
+
+[[criteria]]
+id = "c3_2"
+description = "3.2 Transparência e Criticidade no Uso de IA no Desenvolvimento"
+weight = 0.05
+rubric = "rubrics/c3_2_transparencia_ia.md"
+
+[[criteria]]
+id = "c4_1"
+description = "4.1 Clareza Expositiva, Ritmo e Gestão de Tempo"
+weight = 0.10
+rubric = "rubrics/c4_1_clareza_ritmo_tempo.md"
+
+[[criteria]]
+id = "c4_2"
+description = "4.2 Elemento Didático Ágora"
+weight = 0.10
+rubric = "rubrics/c4_2_elemento_didatico_agora.md"
+
+[[criteria]]
+id = "c5_1"
+description = "5.1 Sustentação de Trade-offs e Domínio Arquitetural"
+weight = 0.15
+rubric = "rubrics/c5_1_sustentacao_tradeoffs_sabatina.md"
+
+[[criteria]]
+id = "c5_2"
+description = "5.2 Coerência com o Artefato Submetido"
+weight = 0.05
+rubric = "rubrics/c5_2_coerencia_artefato.md"
+
+# Critérios eliminatórios na Triagem Prévia (24h antes das apresentações).
+[[eligibility]]
+field = "ods_formalizado"
+op = "eq"
+value = "nao"
+action = "block"
+reason = "Não formalização do ODS principal e recorte na Pré-fase dentro do prazo"
+
+[[eligibility]]
+field = "entrega_no_prazo"
+op = "eq"
+value = "nao"
+action = "block"
+reason = "Submissão realizada fora do prazo limite (final do Dia 4)"
+
+[[eligibility]]
+field = "artefatos_acessiveis"
+op = "eq"
+value = "nao"
+action = "block"
+reason = "Omissão de entregável obrigatório ou links privados/quebrados"
+
+[[eligibility]]
+field = "presenca_banca"
+op = "eq"
+value = "nao"
+action = "block"
+reason = "Ausência injustificada na apresentação e sabatina ao vivo no Dia 5"
+
+[[eligibility]]
+field = "wrapper_trivial"
+op = "eq"
+value = "sim"
+action = "block"
+reason = "Solução resumida a wrapper trivial de API comercial sem aprofundamento técnico"
+
+[llm]
+provider = "gemini"
+model = "gemini-2.5-flash"
+temperature = 0.1
+max_concurrency = 4
+max_retries = 6
+validate = true
+
+[prompt]
+role = "Você é membro da Comissão Avaliadora da Ligia (UFPE) avaliando equipes do Desafio em Grupo — Equipe de Inteligência Artificial."
+language = "Portuguese (Brazil)"
+fairness = [
+    "Baseie a avaliação exclusivamente em evidências explícitas nos artefatos submetidos e nos registros da apresentação e sabatina.",
+    "Valorize parcimônia técnica: ML clássico/tabular, NLP tradicional, visão computacional, áudio/ASR, modelos discriminativos e SLMs locais quando forem mais simples, baratos, rápidos ou interpretáveis que LLMs pesados.",
+    "Não recompense jargão, volume de texto ou sofisticação artificial sem justificativa técnica concreta.",
+    "Quando a evidência estiver na fronteira entre duas faixas da rubrica, adote a faixa inferior.",
+]
+
+[decision]
+strategy = "top_k"
+k = 3
+tiebreak = ["-final_score", "-c1_1", "-c5_1", "submitted_at"]
+
+[output]
+dir = "mock_results"
+
+[output.labels]
+selected = "Aprovada"
+not_selected = "Não aprovada"
+ineligible = "Eliminada na triagem"
+error = "Erro"

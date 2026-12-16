@@ -1,0 +1,41 @@
+{
+  "id": "991b12dd1d8d",
+  "candidate": {
+    "equipe": "Equipe Atraso",
+    "ods": "ODS 11 - Cidades Sustentaveis",
+    "submitted_at": "2026-04-11T09:10",
+    "ods_formalizado": "sim",
+    "entrega_no_prazo": "nao",
+    "artefatos_acessiveis": "sim",
+    "presenca_banca": "sim",
+    "wrapper_trivial": "nao",
+    "recorte_problema": "Roteirização inteligente para coleta seletiva em bairros periféricos.",
+    "arquitetura_paradigma": "Algoritmo genético + regressão linear para estimar volume de resíduos por rota.",
+    "pesquisa_adrs": "2 ADRs resumidos sobre heurísticas de roteamento.",
+    "viabilidade_custos": "Estimativa simples de custo de hospedagem.",
+    "etica_lgpd_falhas": "Cita anonimização básica de endereços.",
+    "repositorio_diagrama": "README e diagrama funcionais.",
+    "declaracao_ia": "Declara uso de IA com revisão básica.",
+    "apresentacao_agora": "Apresentação organizada.",
+    "elemento_didatico": "Analogia de caminhão de entrega.",
+    "sabatina_defesa": "Defesa razoável.",
+    "coerencia_sabatina": "Coerente com o repositório.",
+    "id": "991b12dd1d8d",
+    "duplicates_of": []
+  },
+  "status": "ok",
+  "eligible": false,
+  "blocking_reasons": [
+    "Submissão realizada fora do prazo limite (final do Dia 4)"
+  ],
+  "penalty": 0,
+  "penalties": [],
+  "criteria_scores": {},
+  "final_score": null,
+  "evaluations": [],
+  "model": "gemini-2.5-flash",
+  "version": "90deb9e0c323",
+  "rank": null,
+  "selected": false,
+  "decision": "Eliminada na triagem"
+}

@@ -1,0 +1,41 @@
+{
+  "id": "469c9abd47ce",
+  "candidate": {
+    "equipe": "Equipe PromptZero",
+    "ods": "ODS 8 - Trabalho Decente",
+    "submitted_at": "2026-04-10T21:40",
+    "ods_formalizado": "sim",
+    "entrega_no_prazo": "sim",
+    "artefatos_acessiveis": "sim",
+    "presenca_banca": "sim",
+    "wrapper_trivial": "sim",
+    "recorte_problema": "Assistente genérico para responder dúvidas trabalhistas e gerar currículos.",
+    "arquitetura_paradigma": "Chamada direta à API comercial do ChatGPT com um prompt de sistema único de 12 linhas, sem pipeline, validação ou modelo específico.",
+    "pesquisa_adrs": "Sem ADRs; apenas lista links promocionais de modelos comerciais.",
+    "viabilidade_custos": "Sem estimativa de custos ou latência.",
+    "etica_lgpd_falhas": "Apenas cita 'seguiremos a LGPD' sem mecanismo concreto.",
+    "repositorio_diagrama": "README de 15 linhas sem diagrama de arquitetura.",
+    "declaracao_ia": "Não declara uso de IA.",
+    "apresentacao_agora": "Slides lidos integralmente sem fluidez.",
+    "elemento_didatico": "Sem elemento didático.",
+    "sabatina_defesa": "Não soube responder sobre limitações.",
+    "coerencia_sabatina": "Contradições gerais.",
+    "id": "469c9abd47ce",
+    "duplicates_of": []
+  },
+  "status": "ok",
+  "eligible": false,
+  "blocking_reasons": [
+    "Solução resumida a wrapper trivial de API comercial sem aprofundamento técnico"
+  ],
+  "penalty": 0,
+  "penalties": [],
+  "criteria_scores": {},
+  "final_score": null,
+  "evaluations": [],
+  "model": "gemini-2.5-flash",
+  "version": "90deb9e0c323",
+  "rank": null,
+  "selected": false,
+  "decision": "Eliminada na triagem"
+}

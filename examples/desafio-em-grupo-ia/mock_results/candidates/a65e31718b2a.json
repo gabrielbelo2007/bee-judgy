@@ -1,0 +1,163 @@
+{
+  "id": "a65e31718b2a",
+  "candidate": {
+    "equipe": "Equipe Capivara",
+    "ods": "ODS 2 - Fome Zero",
+    "submitted_at": "2026-04-10T18:30",
+    "ods_formalizado": "sim",
+    "entrega_no_prazo": "sim",
+    "artefatos_acessiveis": "sim",
+    "presenca_banca": "sim",
+    "wrapper_trivial": "nao",
+    "recorte_problema": "Previsão de perda pós-colheita e triagem visual de pragas em pequenas propriedades rurais no Agreste pernambucano.",
+    "arquitetura_paradigma": "Pipeline híbrido sem LLM: LightGBM sobre séries climáticas e solo + MobileNetV3 quantizada rodando offline no celular; regras determinísticas para alertas críticos.",
+    "pesquisa_adrs": "4 ADRs completos comparando LightGBM vs. XGBoost vs. regras simples e MobileNetV3 vs. ViT pesado, citando benchmarks PlantVillage e artigos da Embrapa.",
+    "viabilidade_custos": "Estimativa fechada em R$ 42/mês de servidor para sincronização assíncrona, inferência local em 95 ms sem internet contínua e sem promessa de erro zero.",
+    "etica_lgpd_falhas": "Anonimização de coordenadas em nível de microrregião (LGPD), monitoramento de data drift sazonal e fallback obrigatório para agrônomo em baixa confiança (<0.70).",
+    "repositorio_diagrama": "Repositório limpo com pasta docs/adr, README rastreável e diagrama C4 legível fiel ao fluxo de ingestão, inferência local e sincronização.",
+    "declaracao_ia": "Tabela detalhada listando Claude e Gemini usados para revisar cálculo de latência e gerar casos de teste; equipe corrigiu erros de escala em um script de benchmark.",
+    "apresentacao_agora": "Exposição em formato de aula em 7m50s, alternância fluida entre os 3 integrantes sorteados e zero leitura mecânica de slides.",
+    "elemento_didatico": "Simulação interativa de 'termômetro de solo e câmera de bolso' explicando quantização INT8 e matriz de custo de falsos negativos para público leigo.",
+    "sabatina_defesa": "Integrante sorteado sustentou com precisão por que LightGBM superou MLP em dados tabulares pequenos e explicou plano de contingência para chuvas atípicas.",
+    "coerencia_sabatina": "Alinhamento total entre a fala na sabatina, os slides e os 4 ADRs registrados no repositório.",
+    "id": "a65e31718b2a",
+    "duplicates_of": []
+  },
+  "status": "ok",
+  "eligible": true,
+  "blocking_reasons": [],
+  "penalty": 0,
+  "penalties": [],
+  "criteria_scores": {
+    "c1_1": 9.5,
+    "c1_2": 9.5,
+    "c2_1": 9.2,
+    "c2_2": 9.5,
+    "c3_1": 9.5,
+    "c3_2": 10.0,
+    "c4_1": 9.5,
+    "c4_2": 9.5,
+    "c5_1": 9.3,
+    "c5_2": 10.0
+  },
+  "final_score": 9.49,
+  "evaluations": [
+    {
+      "criterion_id": "c1_1",
+      "weight": 0.15,
+      "status": "ok",
+      "score": 9.5,
+      "rationale": "Arquitetura híbrida exemplar (LightGBM + MobileNetV3 quantizada) sem uso desnecessário de LLM.",
+      "evidence": [
+        "Combina modelo tabular leve e visão computacional offline no celular.",
+        "Justifica regras determinísticas para alertas críticos."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c1_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 9.5,
+      "rationale": "Pesquisa consistente com referências Embrapa/PlantVillage e 4 ADRs completos com trade-offs explícitos.",
+      "evidence": [
+        "Compara LightGBM vs. XGBoost e MobileNetV3 vs. ViT."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c2_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 9.2,
+      "rationale": "Estimativa quantitativa realista (R$ 42/mês e 95 ms offline) respeitando restrições de conectividade rural.",
+      "evidence": [
+        "Inferência local sem dependência de internet contínua.",
+        "Evita promessas impossíveis de erro zero."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c2_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 9.5,
+      "rationale": "Privacidade por anonimização geográfica (LGPD), monitoramento de data drift e fallback agronômico.",
+      "evidence": [
+        "Limiar de baixa confiança (<0.70) aciona revisão humana."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c3_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 9.5,
+      "rationale": "Repositório organizado com docs/adr, README rastreável e diagrama C4 fiel ao fluxo.",
+      "evidence": [
+        "Diagrama alinhado ao fluxo de ingestão, inferência local e sincronização."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c3_2",
+      "weight": 0.05,
+      "status": "ok",
+      "score": 10.0,
+      "rationale": "Declaração transparente detalhando ferramentas de IA usadas e correção crítica feita pela equipe.",
+      "evidence": [
+        "Equipe identificou e corrigiu erro de escala em script de benchmark gerado por IA."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c4_1",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 9.5,
+      "rationale": "Exposição didática fluida em 7m50s entre os 3 integrantes sorteados, sem leitura mecânica de slides.",
+      "evidence": [
+        "Cumpriu exatamente o teto de 8 minutos com ótima transição."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c4_2",
+      "weight": 0.1,
+      "status": "ok",
+      "score": 9.5,
+      "rationale": "Simulação interativa bem integrada explicando quantização INT8 e custo de falsos negativos.",
+      "evidence": [
+        "Recurso didático conectado diretamente ao núcleo técnico da solução."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c5_1",
+      "weight": 0.15,
+      "status": "ok",
+      "score": 9.3,
+      "rationale": "Integrante sorteado sustentou com segurança a escolha do LightGBM e planos para chuvas atípicas.",
+      "evidence": [
+        "Domínio técnico demonstrado em cenário novo proposto pela banca."
+      ],
+      "red_flags": []
+    },
+    {
+      "criterion_id": "c5_2",
+      "weight": 0.05,
+      "status": "ok",
+      "score": 10.0,
+      "rationale": "Alinhamento integral entre defesa na sabatina, slides e ADRs do repositório.",
+      "evidence": [
+        "Nenhuma divergência entre discurso e documentação."
+      ],
+      "red_flags": []
+    }
+  ],
+  "model": "gemini-2.5-flash",
+  "version": "90deb9e0c323",
+  "rank": 1,
+  "selected": true,
+  "decision": "Aprovada"
+}
