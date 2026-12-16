@@ -1,6 +1,3 @@
-# Local archive of the original project (contains personal data)
-old-judge/
-
 # Local config and secrets
 .env
 config.toml
