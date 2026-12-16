@@ -106,6 +106,21 @@ def test_cache_ignores_unused_candidate_columns(tmp_path):
     assert alice["candidate"]["email"] == "alice-new@example.com"
 
 
+def test_cached_results_keep_distinct_candidate_ids(tmp_path):
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[1][5] = "Alice summary"
+    config = load_config(make_project(tmp_path, rows=rows))
+    first = Pipeline(config, FakeClient()).run()
+    assert len({result["id"] for result in first}) == 3
+
+    second = FakeClient()
+    ranking = Pipeline(config, second).run()
+    assert second.calls == []
+    assert len({result["id"] for result in ranking}) == 3
+    assert {result["id"] for result in ranking} == {result["id"] for result in first}
+    assert {result["candidate"]["name"] for result in ranking} == {"Alice", "Bob", "Cara"}
+
+
 def test_cache_invalidates_when_an_eligibility_field_changes(tmp_path):
     config = _config(tmp_path)
     Pipeline(config, FakeClient()).run()

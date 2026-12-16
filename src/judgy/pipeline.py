@@ -211,9 +211,10 @@ Return ONLY the JSON object requested above, with no prose or markdown fences.""
         key = self._cache_key(candidate, artifact_text)
         cached = self.cache.get(key)
         if cached is not None:
-            # The cache stores scores, not the current row: keep reports up to date.
+            # The cache stores scores, not the current row: keep identity and reports up to date.
             result = {
                 **cached,
+                "id": candidate["id"],
                 "candidate": {**candidate, "duplicates_of": candidate.get("duplicates_of", [])},
                 "artifacts": artifact_records,
                 "artifact_summary": artifact_text,
