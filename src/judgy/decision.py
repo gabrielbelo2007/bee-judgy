@@ -21,11 +21,17 @@ def _sort_value(result: dict, key: str):
 def rank(results: list[dict], tiebreak: list[str]) -> list[dict]:
     """Stable multi-key sort; a leading '-' sorts that key descending."""
     ordered = [result for result in results if result.get("status") == "ok" and result.get("eligible")]
+    specs = []
     for spec in reversed(tiebreak):
         descending = spec.startswith("-")
-        key = spec[1:] if descending else spec
-        ordered.sort(key=lambda result, k=key: _sort_value(result, k), reverse=descending)
-    return ordered
+        specs.append((spec[1:] if descending else spec, descending))
+    decorated = [
+        (result, {key: _sort_value(result, key) for key, _ in specs})
+        for result in ordered
+    ]
+    for key, descending in specs:
+        decorated.sort(key=lambda pair, k=key: pair[1][k], reverse=descending)
+    return [pair[0] for pair in decorated]
 
 
 def _load_hook(entrypoint: str, base_dir=None):

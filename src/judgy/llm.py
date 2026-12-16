@@ -4,6 +4,8 @@ import json
 import os
 from typing import Protocol
 
+from langchain_core.messages import HumanMessage, SystemMessage
+
 from .errors import LLMError
 
 
@@ -72,8 +74,6 @@ class LangChainClient:
         self.model = model
 
     def complete(self, system: str, user: str) -> str:
-        from langchain_core.messages import HumanMessage, SystemMessage
-
         response = self.model.invoke([SystemMessage(content=system), HumanMessage(content=user)])
         return _response_text(response.content)
 

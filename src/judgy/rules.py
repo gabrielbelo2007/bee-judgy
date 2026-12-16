@@ -20,18 +20,37 @@ def _number(value):
         return None
 
 
-def _matches(candidate: dict, rule: dict) -> bool:
-    raw = str(candidate.get(rule["field"], "")).strip()
+def normalize_rule(rule: dict) -> dict:
+    """Pre-normalize expected values so they are not recomputed per candidate."""
+    if rule["op"] not in STRING_OPS:
+        return rule
+    value = rule["value"]
+    if rule["op"] == "in":
+        normalized = frozenset(normalize(item) for item in value)
+    else:
+        normalized = normalize(value)
+    return {**rule, "_normalized": normalized}
+
+
+def _matches(candidate: dict, rule: dict, normalized_fields: dict) -> bool:
+    field = rule["field"]
+    raw = str(candidate.get(field, "")).strip()
     op, expected = rule["op"], rule["value"]
     if op in NUMERIC_OPS:
         actual = _number(raw)
         return actual is not None and COMPARATORS[op](actual, float(expected))
+    if field not in normalized_fields:
+        normalized_fields[field] = normalize(raw)
+    value = normalized_fields[field]
     if op == "eq":
-        return normalize(raw) == normalize(expected)
+        target = rule["_normalized"] if "_normalized" in rule else normalize(expected)
+        return value == target
     if op == "contains":
-        return normalize(expected) in normalize(raw)
+        target = rule["_normalized"] if "_normalized" in rule else normalize(expected)
+        return target in value
     if op == "in":
-        return normalize(raw) in {normalize(item) for item in expected}
+        targets = rule["_normalized"] if "_normalized" in rule else {normalize(item) for item in expected}
+        return value in targets
     raise ValueError(f"Unknown operator: {op}")
 
 
@@ -42,8 +61,9 @@ def check_eligibility(candidate: dict, rules: list[dict]) -> dict:
     to the final score, whether or not the candidate is eligible.
     """
     blocking_reasons, penalties = [], []
+    normalized_fields = {}
     for rule in rules:
-        if not _matches(candidate, rule):
+        if not _matches(candidate, rule, normalized_fields):
             continue
         if rule["action"] == "block":
             blocking_reasons.append(rule["reason"])

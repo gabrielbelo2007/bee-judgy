@@ -14,8 +14,6 @@ import re
 import shutil
 import socket
 import subprocess
-import tempfile
-import threading
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -24,6 +22,7 @@ from pathlib import Path
 
 from .artifact_store import CHUNK_SIZE, SUFFIX_RE, ArtifactStore, sha256_file
 from .errors import ArtifactError
+from .locks import KeyedLocks
 from .text import escape_html, short_hash
 
 MAX_ENTITIES = 15
@@ -90,13 +89,14 @@ def _download(url: str, destination: Path, timeout: int, max_bytes: int) -> None
         request = urllib.request.Request(url, headers={"User-Agent": "bee-judgy/0.1"})
     except ValueError as exc:
         raise ArtifactError(f"Invalid artifact URL: {exc}") from exc
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    handle = tempfile.NamedTemporaryFile(
-        "wb", dir=destination.parent, prefix=".download.", suffix=".tmp", delete=False
-    )
+    try:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        handle = destination.open("wb")
+    except OSError as exc:
+        raise ArtifactError(f"Download failed: {exc}") from exc
     total = 0
     try:
-        try:
+        with handle:
             with opener.open(request, timeout=timeout) as response:
                 while True:
                     chunk = response.read(CHUNK_SIZE)
@@ -108,18 +108,12 @@ def _download(url: str, destination: Path, timeout: int, max_bytes: int) -> None
                     handle.write(chunk)
             handle.flush()
             os.fsync(handle.fileno())
-            handle.close()
-            os.replace(handle.name, destination)
-        except ArtifactError:
-            raise
-        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
-            raise ArtifactError(f"Download failed: {exc}") from exc
-    finally:
-        handle.close()
-        try:
-            os.unlink(handle.name)
-        except OSError:
-            pass
+    except ArtifactError:
+        destination.unlink(missing_ok=True)
+        raise
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+        destination.unlink(missing_ok=True)
+        raise ArtifactError(f"Download failed: {exc}") from exc
 
 
 def _safe_suffix(raw: str) -> str:
@@ -209,16 +203,9 @@ class Artifacts:
             f"{binary}\x1f{stat.st_mtime_ns}\x1f{stat.st_size}\x1f{self.offline}"
         )
         self.store = ArtifactStore(settings["dir"])
-        self._extract_locks: dict[tuple[str, str], threading.Lock] = {}
-        self._locks_guard = threading.Lock()
-
-    def _extract_lock(self, digest: str) -> threading.Lock:
-        key = (digest, self.view_tag)
-        with self._locks_guard:
-            lock = self._extract_locks.get(key)
-            if lock is None:
-                lock = self._extract_locks[key] = threading.Lock()
-            return lock
+        self._extract_locks = KeyedLocks()
+        self._ontologies: dict[tuple[str, str], dict] = {}
+        self._summaries: dict[tuple[str, str, str], str] = {}
 
     @staticmethod
     def _sources(raw: str) -> list[str]:
@@ -258,7 +245,8 @@ class Artifacts:
             raise ArtifactError("Local artifact must be inside artifacts.dir")
         if not path.is_file():
             raise ArtifactError(f"Local artifact not found: {source}")
-        if path.stat().st_size > self.max_bytes:
+        before = path.stat()
+        if before.st_size > self.max_bytes:
             raise ArtifactError(f"Artifact exceeds max_bytes ({self.max_bytes})")
         digest = sha256_file(path)
         existing = self.store.get_blob(digest)
@@ -268,18 +256,32 @@ class Artifacts:
         temp_path = self.store.temp_file(suffix)
         try:
             shutil.copyfile(path, temp_path)
-            return self.store.put_blob(temp_path, suffix)
+            after = path.stat()
+            known = (
+                digest
+                if after.st_size == before.st_size and after.st_mtime_ns == before.st_mtime_ns
+                else None
+            )
+            return self.store.put_blob(temp_path, suffix, known)
         except OSError as exc:
             raise ArtifactError(f"Cannot store artifact: {exc}") from exc
         finally:
             temp_path.unlink(missing_ok=True)
 
-    def _extract(self, digest: str) -> dict:
-        with self._extract_lock(digest):
+    def _extract(self, digest: str) -> tuple[dict, bool]:
+        key = (digest, self.view_tag)
+        cached = self._ontologies.get(key)
+        if cached is not None:
+            return cached, False
+        with self._extract_locks.get(key):
+            cached = self._ontologies.get(key)
+            if cached is not None:
+                return cached, False
             if self.use_cache:
                 cached = self.store.get_ontology(digest, self.view_tag)
                 if cached is not None:
-                    return cached
+                    self._ontologies[key] = cached
+                    return cached, False
             artifact_path = self.store.get_blob(digest)
             if artifact_path is None:
                 raise ArtifactError("Stored artifact is missing")
@@ -306,8 +308,8 @@ class Artifacts:
                 or not isinstance(ontology.get("relations"), list)
             ):
                 raise ArtifactError("ontology-anything JSON is missing entities or relations")
-            self.store.put_ontology(digest, self.view_tag, ontology)
-            return ontology
+            self._ontologies[key] = ontology
+            return ontology, True
 
     def collect(self, candidate: dict) -> dict:
         """Return `{"text": prompt evidence, "records": per-artifact metadata}`."""
@@ -319,8 +321,15 @@ class Artifacts:
             digest = None
             try:
                 digest, artifact_path = self._store_source(source)
-                ontology = self._extract(digest)
-                self.store.record_artifact(candidate["id"], source, digest, None)
+                ontology, fresh = self._extract(digest)
+                self.store.record_artifact(
+                    candidate["id"],
+                    source,
+                    digest,
+                    None,
+                    self.view_tag if fresh else None,
+                    ontology if fresh else None,
+                )
                 record.update(
                     {
                         "file": str(artifact_path),
@@ -330,7 +339,12 @@ class Artifacts:
                         "relations": len(ontology["relations"]),
                     }
                 )
-                summaries.append(summarize_ontology(ontology, source))
+                summary_key = (digest, self.view_tag, source)
+                summary = self._summaries.get(summary_key)
+                if summary is None:
+                    summary = summarize_ontology(ontology, source)
+                    self._summaries[summary_key] = summary
+                summaries.append(summary)
             except (ArtifactError, OSError) as exc:
                 record["error"] = str(exc)
                 try:

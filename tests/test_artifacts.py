@@ -126,6 +126,23 @@ def test_identical_artifacts_are_stored_once_across_candidates(tmp_path):
         assert conn.execute("SELECT COUNT(*) FROM artifacts").fetchone()[0] == 2
 
 
+def test_shared_artifact_extracts_once_per_run_when_cache_is_disabled(tmp_path):
+    extractor = fake_extractor(tmp_path)
+    config_path = artifact_config(tmp_path, extractor)
+    (tmp_path / "artifacts").mkdir()
+    (tmp_path / "artifacts" / "project.txt").write_text("Clinic scheduler project", encoding="utf-8")
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[0][6] = "project.txt"
+    rows[1][6] = "project.txt"
+    make_project(tmp_path, rows=rows, config=config_path.read_text(encoding="utf-8"))
+
+    ranking = Pipeline(load_config(config_path), FakeClient(), use_cache=False).run(max_concurrency=1)
+    assert all(
+        not result["artifacts"][0].get("error") for result in ranking if result["eligible"]
+    )
+    assert extractor.with_suffix(".calls").read_text(encoding="utf-8") == "x"
+
+
 def test_parallel_candidates_extract_identical_artifact_once(tmp_path):
     extractor = tmp_path / "slow-ontology"
     extractor.write_text(

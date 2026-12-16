@@ -136,6 +136,40 @@ def test_cache_invalidates_when_an_eligibility_field_changes(tmp_path):
     assert bob["decision"] == "Ineligible" and bob["selected"] is False
 
 
+def test_duplicate_profiles_share_one_evaluation_within_a_run(tmp_path):
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[0][5] = "Same summary"
+    rows[1][5] = "Same summary"
+    config = load_config(make_project(tmp_path, rows=rows))
+    client = FakeClient()
+    ranking = Pipeline(config, client, use_cache=False).run(max_concurrency=2)
+
+    eligible = [result for result in ranking if result["eligible"]]
+    assert {result["candidate"]["name"] for result in eligible} == {"Alice", "Bob"}
+    assert len({result["id"] for result in eligible}) == 2
+    assert all(result["status"] == "ok" for result in eligible)
+    assert len(client.calls) == 2  # one candidate x two criteria
+
+
+def test_failed_duplicate_profiles_are_not_reused_within_a_run(tmp_path):
+    class BadClient:
+        def __init__(self):
+            self.calls = 0
+
+        def complete(self, system, user):
+            self.calls += 1
+            return '{"rationale": "missing score"}'
+
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[0][5] = "Same summary"
+    rows[1][5] = "Same summary"
+    config = load_config(make_project(tmp_path, rows=rows))
+    client = BadClient()
+    ranking = Pipeline(config, client, use_cache=False).run(max_concurrency=1)
+    assert len([result for result in ranking if result["status"] == "error"]) == 2
+    assert client.calls == 8  # both candidates x two criteria x two attempts
+
+
 def test_failed_evaluations_are_errors_and_not_cached(tmp_path):
     config = _config(tmp_path)
     ranking = Pipeline(config, FakeClient(fail=True)).run()

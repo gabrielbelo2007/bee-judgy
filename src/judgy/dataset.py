@@ -86,6 +86,11 @@ def format_profile(candidate: dict, profile_fields: list[dict]) -> str:
     return "\n".join(lines)
 
 
+def candidate_label(candidate: dict, id_fields: list[str]) -> str:
+    """Join the configured id fields into the human-readable report/CLI label."""
+    return " / ".join(str(candidate.get(field, "")) for field in id_fields if candidate.get(field))
+
+
 def visible_fields(config: dict) -> set[str]:
     """Fields allowed in persisted candidate data: report labels and profile fields."""
     return set(config["dataset"]["id_fields"]) | {
@@ -114,3 +119,10 @@ def redact_candidate(candidate: dict, config: dict) -> dict:
         if any(key in allowed for key in entry)
     ]
     return redacted
+
+
+def persisted_result(result: dict, config: dict) -> dict:
+    """Result shape written to cache/per-candidate JSON, with optional redaction."""
+    if not config["output"].get("redact_non_profile"):
+        return result
+    return {**result, "candidate": redact_candidate(result.get("candidate") or {}, config)}

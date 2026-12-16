@@ -10,7 +10,7 @@ from pathlib import Path
 
 from . import __version__, brand
 from .config import PROMPT_TEMPLATE_VERSION, config_hash
-from .dataset import redact_candidate, visible_columns
+from .dataset import candidate_label, persisted_result, visible_columns
 from .errors import DatasetError
 
 
@@ -35,30 +35,29 @@ def _score(result: dict, criterion_id: str):
 
 
 def _label(result: dict, config: dict) -> str:
-    """Join the configured id fields into the human-readable name used in reports."""
-    candidate = result.get("candidate") or {}
-    fields = config["dataset"]["id_fields"]
-    return " / ".join(str(candidate.get(field, "")) for field in fields if candidate.get(field))
+    return candidate_label(result.get("candidate") or {}, config["dataset"]["id_fields"])
 
 
 def _rows(results: list[dict], config: dict) -> list[dict]:
     rows = []
     criteria = config["criteria"]
+    columns = visible_columns(config)
     for result in results:
-        candidate = redact_candidate(result.get("candidate") or {}, config)
+        candidate = result.get("candidate") or {}
         row = {
             "rank": result.get("rank") or "",
             "decision": result["decision"],
             "final_score": "" if result.get("final_score") is None else result["final_score"],
             "id": result["id"],
         }
+        evaluations = {
+            item["criterion_id"]: item for item in result.get("evaluations", [])
+        }
         for criterion in criteria:
             row[f"{criterion['id']}_score"] = _score(result, criterion["id"])
-            evaluation = next(
-                (item for item in result.get("evaluations", []) if item["criterion_id"] == criterion["id"]), {}
-            )
+            evaluation = evaluations.get(criterion["id"], {})
             row[f"{criterion['id']}_rationale"] = evaluation.get("rationale", "")
-        for key in visible_columns(config):
+        for key in columns:
             row[key] = candidate.get(key, "")
         row["blocking_reasons"] = "; ".join(result.get("blocking_reasons", []))
         row["penalties"] = "; ".join(f"{item['reason']} (-{item['points']:.2f})" for item in result.get("penalties", []))
@@ -102,7 +101,14 @@ def group_coverage(results: list[dict], group_field: str | None) -> dict:
     return dict(sorted(groups.items()))
 
 
-def _write_markdown(path: Path, results: list[dict], config: dict, counts: dict, group_field: str | None) -> None:
+def _write_markdown(
+    path: Path,
+    results: list[dict],
+    config: dict,
+    counts: dict,
+    group_field: str | None,
+    coverage: dict,
+) -> None:
     criteria = config["criteria"]
     lines = [f"# {brand.BEE} {brand.NAME}: selection ranking\n\n"]
     weights = ", ".join(f"{criterion['id']}: {criterion['description']} ({criterion['weight']:.0%})" for criterion in criteria)
@@ -115,7 +121,11 @@ def _write_markdown(path: Path, results: list[dict], config: dict, counts: dict,
     lines.append("| " + " | ".join(header) + " |\n")
     lines.append("|" + "---|" * len(header) + "\n")
     for result in results:
-        scores = " | ".join("-" if _score(result, c["id"]) is None else f"{_score(result, c['id']):.1f}" for c in criteria)
+        score_cells = []
+        for criterion in criteria:
+            value = _score(result, criterion["id"])
+            score_cells.append("-" if value is None else f"{value:.1f}")
+        scores = " | ".join(score_cells)
         notes = result.get("blocking_reasons", []) + [item["reason"] for item in result.get("penalties", [])]
         notes += [item.get("message", "") for item in result.get("evaluations", []) if item.get("status") != "ok"]
         notes += [
@@ -130,7 +140,6 @@ def _write_markdown(path: Path, results: list[dict], config: dict, counts: dict,
         cells += [scores, result["decision"], _cell("; ".join(note for note in notes if note))]
         lines.append("| " + " | ".join(cells) + " |\n")
 
-    coverage = group_coverage(results, group_field)
     partial = {name: stats for name, stats in coverage.items() if 0 < stats["selected"] < stats["eligible"]}
     if partial:
         lines.append("\n## Partially selected groups\n\n")
@@ -150,7 +159,8 @@ def write_reports(results: list[dict], config: dict, output_dir=None) -> Path:
     output = Path(output_dir or config["output"]["dir"])
     output.mkdir(parents=True, exist_ok=True)
     criteria = config["criteria"]
-    rows = _rows(results, config)
+    persisted = [persisted_result(result, config) for result in results]
+    rows = _rows(persisted, config)
     fieldnames = list(rows[0].keys())
 
     _write_csv(output / "ranking.csv", rows, fieldnames)
@@ -159,7 +169,8 @@ def write_reports(results: list[dict], config: dict, output_dir=None) -> Path:
 
     counts = dict(Counter(result["decision"] for result in results))
     group_field = config["decision"].get("group_by") or config["dataset"]["group"]
-    _write_markdown(output / "ranking.md", results, config, counts, group_field)
+    coverage = group_coverage(results, group_field)
+    _write_markdown(output / "ranking.md", results, config, counts, group_field, coverage)
 
     scores = [result["final_score"] for result in results if result.get("selected") and result.get("final_score") is not None]
     summary = {
@@ -183,7 +194,7 @@ def write_reports(results: list[dict], config: dict, output_dir=None) -> Path:
             }
             for criterion in criteria
         },
-        "groups": group_coverage(results, group_field),
+        "groups": coverage,
     }
     if config["artifacts"]["enabled"]:
         records = [record for result in results for record in result.get("artifacts", [])]
@@ -196,12 +207,6 @@ def write_reports(results: list[dict], config: dict, output_dir=None) -> Path:
 
     details = output / "candidates"
     details.mkdir(exist_ok=True)
-    for result in results:
-        detail = result
-        if config["output"].get("redact_non_profile"):
-            detail = {
-                **result,
-                "candidate": redact_candidate(result.get("candidate") or {}, config),
-            }
-        (details / f"{result['id']}.json").write_text(json.dumps(detail, indent=2, ensure_ascii=False), encoding="utf-8")
+    for result in persisted:
+        (details / f"{result['id']}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
     return output

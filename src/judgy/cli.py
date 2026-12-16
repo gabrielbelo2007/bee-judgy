@@ -9,6 +9,7 @@ from dotenv import load_dotenv
 from . import brand
 from .artifact_store import ArtifactStore
 from .config import load_config
+from .dataset import candidate_label
 from .errors import JudgyError
 from .llm import build_client
 from .pipeline import Pipeline
@@ -17,8 +18,7 @@ from .reports import write_reports
 
 def _display(result: dict, config: dict) -> str:
     candidate = result.get("candidate") or {}
-    fields = config["dataset"]["id_fields"]
-    return " / ".join(str(candidate.get(field, "")) for field in fields if candidate.get(field)) or result["id"]
+    return candidate_label(candidate, config["dataset"]["id_fields"]) or result["id"]
 
 
 def _progress(config: dict):

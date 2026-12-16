@@ -44,6 +44,9 @@ CREATE TABLE IF NOT EXISTS artifacts (
     updated_at TEXT NOT NULL,
     PRIMARY KEY (candidate_id, source)
 );
+
+CREATE INDEX IF NOT EXISTS idx_artifacts_source ON artifacts(source, updated_at);
+CREATE INDEX IF NOT EXISTS idx_artifacts_sha256 ON artifacts(sha256);
 """
 
 
@@ -175,47 +178,49 @@ class ArtifactStore:
         path = self.root / row["path"]
         return path if path.is_file() else None
 
-    def put_blob(self, temp_path: Path, suffix: str) -> tuple[str, Path]:
+    def put_blob(self, temp_path: Path, suffix: str, digest: str | None = None) -> tuple[str, Path]:
         suffix = suffix if SUFFIX_RE.fullmatch(suffix) else ".bin"
         try:
-            digest = sha256_file(temp_path)
+            if digest is None:
+                digest = sha256_file(temp_path)
             size = temp_path.stat().st_size
         except OSError as exc:
             raise ArtifactError(f"Cannot read artifact: {exc}") from exc
 
-        with self._lock:
-            existing = self.get_blob(digest)
-            if existing is not None:
-                try:
-                    temp_path.unlink()
-                except OSError:
-                    pass
-                return digest, existing
+        with self._lock, self._session() as conn:
+            row = conn.execute("SELECT path FROM blobs WHERE sha256 = ?", (digest,)).fetchone()
+            if row is not None:
+                existing = self.root / row["path"]
+                if existing.is_file():
+                    try:
+                        temp_path.unlink()
+                    except OSError:
+                        pass
+                    return digest, existing
 
             final = self._blob_path(digest, suffix)
             try:
                 final.parent.mkdir(parents=True, exist_ok=True)
                 os.replace(temp_path, final)
-                with self._session() as conn:
-                    conn.execute(
-                        """INSERT INTO blobs (sha256, path, size, suffix, created_at)
-                           VALUES (?, ?, ?, ?, ?)
-                           ON CONFLICT(sha256) DO UPDATE SET
-                             path = excluded.path,
-                             size = excluded.size,
-                             suffix = excluded.suffix,
-                             created_at = excluded.created_at""",
-                        (
-                            digest,
-                            final.relative_to(self.root).as_posix(),
-                            size,
-                            suffix,
-                            _now(),
-                        ),
-                    )
             except OSError as exc:
                 raise ArtifactError(f"Cannot store artifact: {exc}") from exc
-            return digest, final
+            conn.execute(
+                """INSERT INTO blobs (sha256, path, size, suffix, created_at)
+                   VALUES (?, ?, ?, ?, ?)
+                   ON CONFLICT(sha256) DO UPDATE SET
+                     path = excluded.path,
+                     size = excluded.size,
+                     suffix = excluded.suffix,
+                     created_at = excluded.created_at""",
+                (
+                    digest,
+                    final.relative_to(self.root).as_posix(),
+                    size,
+                    suffix,
+                    _now(),
+                ),
+            )
+        return digest, final
 
     def find_blob_for_source(self, source: str) -> tuple[str, Path] | None:
         with self._lock, self._session() as conn:
@@ -253,36 +258,52 @@ class ArtifactStore:
             return None
         return ontology
 
-    def put_ontology(self, digest: str, view: str, ontology: dict) -> None:
+    @staticmethod
+    def _upsert_ontology(conn, digest: str, view: str, ontology: dict) -> None:
         payload = json.dumps(ontology, ensure_ascii=False)
-        with self._lock, self._session() as conn:
-            conn.execute(
-                """INSERT INTO ontologies
-                       (sha256, view, entities, relations, ontology_json, created_at)
-                   VALUES (?, ?, ?, ?, ?, ?)
-                   ON CONFLICT(sha256, view) DO UPDATE SET
-                     entities = excluded.entities,
-                     relations = excluded.relations,
-                     ontology_json = excluded.ontology_json,
-                     created_at = excluded.created_at""",
-                (
-                    digest,
-                    view,
-                    len(ontology["entities"]),
-                    len(ontology["relations"]),
-                    payload,
-                    _now(),
-                ),
-            )
+        conn.execute(
+            """INSERT INTO ontologies
+                   (sha256, view, entities, relations, ontology_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?)
+               ON CONFLICT(sha256, view) DO UPDATE SET
+                 entities = excluded.entities,
+                 relations = excluded.relations,
+                 ontology_json = excluded.ontology_json,
+                 created_at = excluded.created_at""",
+            (
+                digest,
+                view,
+                len(ontology["entities"]),
+                len(ontology["relations"]),
+                payload,
+                _now(),
+            ),
+        )
 
-    def record_artifact(self, candidate_id: str, source: str, digest: str | None, error: str | None) -> None:
+    def put_ontology(self, digest: str, view: str, ontology: dict) -> None:
         with self._lock, self._session() as conn:
+            self._upsert_ontology(conn, digest, view, ontology)
+
+    def record_artifact(
+        self,
+        candidate_id: str,
+        source: str,
+        digest: str | None,
+        error: str | None,
+        view: str | None = None,
+        ontology: dict | None = None,
+    ) -> None:
+        with self._lock, self._session() as conn:
+            if ontology is not None:
+                self._upsert_ontology(conn, digest, view, ontology)
             conn.execute(
                 """INSERT INTO artifacts (candidate_id, source, sha256, error, updated_at)
                    VALUES (?, ?, ?, ?, ?)
                    ON CONFLICT(candidate_id, source) DO UPDATE SET
                      sha256 = excluded.sha256,
                      error = excluded.error,
-                     updated_at = excluded.updated_at""",
+                     updated_at = excluded.updated_at
+                   WHERE artifacts.sha256 IS NOT excluded.sha256
+                      OR artifacts.error IS NOT excluded.error""",
                 (candidate_id, source, digest, error, _now()),
             )
