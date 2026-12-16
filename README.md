@@ -4,10 +4,32 @@
 
 <p align="center"><strong>Config-driven LLM-as-a-judge pipeline for selection processes.</strong></p>
 
-It reads a CSV, checks deterministic eligibility rules, asks a model to score each
-candidate against weighted rubrics, and turns the scores into a ranked selection
-using a decision strategy you configure. Everything application-specific lives in
-one TOML file; no Python changes are needed to evaluate a new process.
+<p align="center">
+  <a href="https://github.com/vitornegromonte/bee-judgy/actions/workflows/ci.yml"><img src="https://github.com/vitornegromonte/bee-judgy/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+</p>
+
+It reads candidates from a CSV, checks deterministic eligibility rules, optionally
+extracts ontologies from candidate files, asks an LLM to score each candidate
+against weighted Markdown rubrics, and turns the scores into an auditable ranked
+selection. Everything application-specific lives in one TOML file — no Python
+changes are needed to evaluate a new process.
+
+bee-judgy is designed for transparent, reproducible, blinded review:
+
+- **Model-visible data is explicit.** Only the profile fields you list (and
+  extracted artifact summaries) reach the LLM; escaped input is marked as
+  untrusted candidate data.
+- **Deterministic gate before any model call.** Eligibility rules can block or
+  penalize candidates, and malformed model answers are retried once before
+  becoming errors instead of hidden zeros.
+- **Decisions are configurable.** Use `top_k`, `threshold`, per-group `quota`, or
+  a Python hook, with multi-key tie-breaks.
+- **Runs are cheap to repeat and easy to audit.** Evaluations and artifacts are
+  content-addressed and cached; reports come with rubric hashes, a config hash,
+  model/provider metadata and optional redaction of non-profile columns.
+- **Candidate artifacts become structured evidence.** Local files or public URLs
+  are stored once by content hash in SQLite + blob storage and summarized as
+  property-graph ontologies for every criterion or a dedicated rubric.
 
 The project is **bee-judgy**; the Python package and source directory stay `judgy`.
 
@@ -55,10 +77,11 @@ provider. Change `[llm]` to use OpenAI or any OpenAI-compatible endpoint.
 ```bash
 uv run bee-judgy --config config.toml --no-cache   # ignore previous scores
 uv run bee-judgy --config config.toml --concurrency 8
+uv run bee-judgy --config config.toml --prune-artifacts  # clean orphaned blobs
 ```
 
 `--concurrency` caps evaluations in flight. Since each criterion is one model
-call, this is also the practical cap on parallel API calls.
+call, this is also the practical cap on parallel API calls. Requires Python 3.11+.
 
 ## Configuration
 
@@ -124,9 +147,14 @@ Storage is content-addressed and deduplicated:
 Writes are atomic. Identical files and ontologies are reused across candidates and
 runs; local files are hashed each run and copied only when their content is new;
 URL downloads are reused through the index when caching is enabled, and
-`--no-cache` re-downloads/re-extracts. Records include source, stored blob path, an
-`ontology` reference `{sha256, view}` into SQLite, content hash, entity/relation
-counts and any error.
+`--no-cache` re-downloads/re-extracts. Parallel candidates sharing a file extract
+its ontology once. Stale temp files from crashed downloads or extractions are
+removed on startup. Records include source, stored blob path, an `ontology`
+reference `{sha256, view}` into SQLite, content hash, entity/relation counts and
+any error.
+
+`--prune-artifacts` removes blobs and ontologies that no artifact row references,
+plus stray untracked files under `artifacts.dir/blobs`.
 
 ```bash
 sqlite3 artifacts/artifacts.sqlite3 "select sha256, entities, relations from ontologies"
@@ -243,8 +271,10 @@ budget = 10
 ```
 
 The hook receives copies of the ranked results and returns candidate ids in the
-order they should be selected. Unknown or ineligible ids raise an error. The hook
-can reorder and filter, but cannot select outside the eligible set.
+order they should be selected. `my_hook` can be an installed module or a module
+next to the config file (`entrypoint = "my_hook:choose"`). Unknown or ineligible
+ids raise an error. The hook can reorder and filter, but cannot select outside the
+eligible set.
 
 ### `[output]`
 
@@ -252,10 +282,17 @@ can reorder and filter, but cannot select outside the eligible set.
 |---|---|
 | `dir` | report directory (default `results`) |
 | `labels` | optional overrides for the four decision labels |
+| `redact_non_profile` | default `false`: keep non-profile columns out of persisted reports, candidate JSON and cache entries |
 
 Reports: `ranking.csv`, `selected.csv`, `ranking.md`, `summary.json`, and
-`candidates/<id>.json` per candidate. `summary.json` includes decision counts,
-cutoff score, criteria and per-group coverage.
+`candidates/<id>.json` per candidate. CSV cells are guarded against spreadsheet
+formula injection and Markdown/HTML in candidate-controlled labels is escaped.
+
+`summary.json` includes decision counts, cutoff score, criteria (with rubric
+SHA-256 hashes) and per-group coverage, plus reproducibility metadata: package
+version, prompt template version, `config_hash`, model, provider, temperature and
+base URL. With `redact_non_profile = true`, only `id_fields` and `profile_fields`
+are persisted, while profile fields stay visible and report labels remain.
 
 ### `[cache]`
 
@@ -264,11 +301,12 @@ cutoff score, criteria and per-group coverage.
 | `enabled` | default `true` |
 | `dir` | default `<output.dir>/cache` |
 
-The cache is content-addressed. The key covers the model, temperature, prompt,
-rubrics, weights, eligibility rules, profile fields and the full candidate row, so
-changing any input re-evaluates automatically. Files are written atomically; a
-corrupt or unreadable entry is ignored and replaced. Failed evaluations are not
-cached, so the next run retries them.
+The cache is content-addressed. The key covers the model, temperature, base URL,
+prompt template, rubrics, weights, eligibility rules and only the candidate fields
+that can affect scoring (profile fields, eligibility fields and artifact
+summaries); changing an unused column does not trigger re-evaluation. Files are
+written atomically; a corrupt or unreadable entry is ignored and replaced. Failed
+evaluations are not cached, so the next run retries them.
 
 ## Project layout
 
@@ -290,17 +328,21 @@ src/judgy/
   decision.py        ranking and strategies
   reports.py         CSV, Markdown, JSON output
   cache.py           atomic content-addressed cache
-tests/               53 tests, no external network or API key required
+tests/               65 tests, no external network or API key required
 ```
 
 ## Development
 
 ```bash
-uv run pytest
+uv sync
+uv run pytest -q
+uv build
 ```
 
-The pipeline tests use a fake judge and fake artifact extractor, so the whole flow
-runs offline.
+CI runs the same tests and builds the package on every push and pull request
+(`.github/workflows/ci.yml`). The pipeline tests use a fake judge and fake
+artifact extractor, so the whole flow runs offline. A real end-to-end run requires
+a provider API key (and `ontology-anything` only if `[artifacts]` is enabled).
 
 ## Privacy
 
