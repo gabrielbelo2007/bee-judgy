@@ -52,6 +52,26 @@ def test_reports_are_written(tmp_path):
     assert len(details) == 3
 
 
+def test_reports_escape_formulas_and_markdown(tmp_path):
+    rows = [list(row) for row in DEFAULT_ROWS]
+    rows[0][0] = "=HYPERLINK <script>x</script>"
+    rows[0][5] = "=1+1"
+    rows[1][0] = "[evil](http://evil)"
+    config = load_config(make_project(tmp_path, rows=rows))
+    output = write_reports(Pipeline(config, FakeClient(), use_cache=False).run(), config)
+
+    with (output / "ranking.csv").open(encoding="utf-8-sig", newline="") as handle:
+        csv_rows = list(csv.DictReader(handle))
+    alice_row = next(row for row in csv_rows if row["summary"] == "'=1+1")
+    assert alice_row["name"].startswith("'=HYPERLINK")
+
+    markdown = (output / "ranking.md").read_text(encoding="utf-8")
+    assert "<script>" not in markdown
+    assert "&lt;script&gt;" in markdown
+    assert "](http://evil)" not in markdown
+    assert "\\[evil\\]\\(http://evil\\)" in markdown
+
+
 def test_empty_run_is_refused(tmp_path):
     config = load_config(make_project(tmp_path))
     with pytest.raises(DatasetError, match="empty run"):

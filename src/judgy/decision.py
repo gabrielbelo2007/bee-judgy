@@ -1,6 +1,8 @@
 """Decision strategies: turn scored candidates into a ranked, labelled list."""
 
 import importlib
+import sys
+from pathlib import Path
 
 from .errors import DecisionError
 from .text import normalize
@@ -26,20 +28,32 @@ def rank(results: list[dict], tiebreak: list[str]) -> list[dict]:
     return ordered
 
 
-def _load_hook(entrypoint: str):
+def _load_hook(entrypoint: str, base_dir=None):
     module_name, _, attribute = entrypoint.partition(":")
+    search_dir = str(Path(base_dir).resolve()) if base_dir is not None else None
+    added = search_dir is not None and search_dir not in sys.path
+    if added:
+        sys.path.insert(0, search_dir)
+        importlib.invalidate_caches()
     try:
-        target = importlib.import_module(module_name)
-        for part in attribute.split("."):
-            target = getattr(target, part)
-    except (ImportError, AttributeError) as exc:
-        raise DecisionError(f"Cannot load decision hook {entrypoint!r}: {exc}") from exc
+        try:
+            target = importlib.import_module(module_name)
+            for part in attribute.split("."):
+                target = getattr(target, part)
+        except (ImportError, AttributeError) as exc:
+            raise DecisionError(f"Cannot load decision hook {entrypoint!r}: {exc}") from exc
+    finally:
+        if added:
+            try:
+                sys.path.remove(search_dir)
+            except ValueError:
+                pass
     if not callable(target):
         raise DecisionError(f"Decision hook {entrypoint!r} is not callable")
     return target
 
 
-def _choose(strategy: dict, ranked: list[dict]) -> list[str]:
+def _choose(strategy: dict, ranked: list[dict], base_dir=None) -> list[str]:
     """Return the ids to select, in rank order."""
     kind = strategy["strategy"]
     if kind == "top_k":
@@ -59,7 +73,7 @@ def _choose(strategy: dict, ranked: list[dict]) -> list[str]:
             selected.append(result["id"])
         return selected
     if kind == "custom":
-        hook = _load_hook(strategy["custom"]["entrypoint"])
+        hook = _load_hook(strategy["custom"]["entrypoint"], base_dir)
         try:
             chosen = hook([dict(result) for result in ranked], dict(strategy["custom"]["options"]))
         except Exception as exc:
@@ -76,10 +90,10 @@ def _choose(strategy: dict, ranked: list[dict]) -> list[str]:
     raise DecisionError(f"Unknown decision strategy: {kind}")
 
 
-def decide(results: list[dict], strategy: dict, labels: dict) -> list[dict]:
+def decide(results: list[dict], strategy: dict, labels: dict, base_dir=None) -> list[dict]:
     """Attach `rank` and `decision` to every result, selected ones first."""
     ranked = rank(results, strategy["tiebreak"])
-    chosen = _choose(strategy, ranked)
+    chosen = _choose(strategy, ranked, base_dir)
     chosen_set = set(chosen)
     # A custom hook may choose its own order; selected ids lead the ranking.
     by_id = {result["id"]: result for result in ranked}

@@ -60,6 +60,20 @@ def test_custom_hook_controls_order(monkeypatch):
     assert [result["selected"] for result in ranking] == [True, True, False]
 
 
+def test_custom_hook_is_imported_relative_to_config_dir(tmp_path, monkeypatch):
+    (tmp_path / "judgy_local_hook.py").write_text(
+        "def pick(results, options):\n    return [results[0]['id']]\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delitem(sys.modules, "judgy_local_hook", raising=False)
+    custom = {"entrypoint": "judgy_local_hook:pick", "options": {}}
+    results = [make_result("a", 9.0), make_result("b", 8.0)]
+    ranking = decide(
+        results, strategy(strategy="custom", custom=custom), LABELS, base_dir=tmp_path
+    )
+    assert [result["id"] for result in ranking] == ["a", "b"]
+
+
 def test_custom_hook_cannot_select_unknown_ids(monkeypatch):
     module = ModuleType("judgy_bad_hook")
     module.pick = lambda results, options: ["ghost"]

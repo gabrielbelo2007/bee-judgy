@@ -1,7 +1,9 @@
 """Write CSV, Markdown and JSON reports. Refuses to write an empty run."""
 
 import csv
+import html
 import json
+import re
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -12,8 +14,20 @@ from .dataset import redact_candidate, visible_columns
 from .errors import DatasetError
 
 
+_MARKDOWN_RE = re.compile(r"([\\`*_{}\[\]()#+!|])")
+_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+
+
 def _cell(value) -> str:
-    return str(value or "").replace("|", "\\|").replace("\n", " ")
+    text = html.escape(str(value or ""), quote=False)
+    text = text.replace("\r", " ").replace("\n", " ")
+    return _MARKDOWN_RE.sub(r"\\\1", text)
+
+
+def _csv_value(value):
+    if isinstance(value, str) and value.startswith(_FORMULA_PREFIXES):
+        return "'" + value
+    return value
 
 
 def _score(result: dict, criterion_id: str):
@@ -68,7 +82,9 @@ def _write_csv(path: Path, rows: list[dict], fieldnames: list[str]) -> None:
     with path.open("w", encoding="utf-8-sig", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=fieldnames, extrasaction="ignore")
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows(
+            {key: _csv_value(value) for key, value in row.items()} for row in rows
+        )
 
 
 def group_coverage(results: list[dict], group_field: str | None) -> dict:
@@ -118,7 +134,10 @@ def _write_markdown(path: Path, results: list[dict], config: dict, counts: dict,
     partial = {name: stats for name, stats in coverage.items() if 0 < stats["selected"] < stats["eligible"]}
     if partial:
         lines.append("\n## Partially selected groups\n\n")
-        lines.extend(f"- **{name}**: {stats['selected']}/{stats['eligible']} eligible selected\n" for name, stats in partial.items())
+        lines.extend(
+            f"- **{_cell(name)}**: {stats['selected']}/{stats['eligible']} eligible selected\n"
+            for name, stats in partial.items()
+        )
 
     path.write_text("".join(lines), encoding="utf-8")
 

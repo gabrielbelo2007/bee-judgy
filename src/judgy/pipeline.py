@@ -244,7 +244,12 @@ Return ONLY the JSON object requested above, with no prose or markdown fences.""
         return {"results": [self.evaluate_candidate(state["candidate"])]}
 
     def _select_node(self, state: PipelineState) -> dict:
-        return {"ranking": decide(state["results"], self.config["decision"], self.config["output"]["labels"])}
+        return {"ranking": decide(
+            state["results"],
+            self.config["decision"],
+            self.config["output"]["labels"],
+            base_dir=self.config["base_dir"],
+        )}
 
     def _build_pipeline_graph(self):
         workflow = StateGraph(PipelineState)
