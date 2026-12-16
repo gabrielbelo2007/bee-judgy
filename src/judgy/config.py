@@ -1,5 +1,6 @@
 """Load and validate the TOML configuration."""
 
+import hashlib
 import json
 import re
 import tomllib
@@ -142,11 +143,13 @@ def load_config(path) -> dict:
         _require(rubric_path.is_file(), f"Rubric not found: {rubric_path}")
         description = item.get("description", criterion_id)
         _require(isinstance(description, str) and description, f"{where}.description must be a string")
+        rubric_text = rubric_path.read_text(encoding="utf-8")
         criteria.append({
             "id": criterion_id,
             "weight": weight,
             "rubric": rubric_path,
-            "rubric_text": rubric_path.read_text(encoding="utf-8"),
+            "rubric_text": rubric_text,
+            "rubric_sha256": hashlib.sha256(rubric_text.encode("utf-8")).hexdigest(),
             "description": description,
         })
     _require(abs(total_weight - 1.0) < 1e-6, f"Criterion weights must sum to 1.0 (got {total_weight:.4f})")
@@ -308,6 +311,40 @@ def load_config(path) -> dict:
             "max_files": artifacts_max_files,
         },
     }
+
+
+def config_hash(config: dict) -> str:
+    """Stable digest of the non-secret configuration that defines a run."""
+    payload = {
+        "dataset": {
+            key: config["dataset"][key]
+            for key in ("id_fields", "dedupe_by", "submitted_at", "group", "columns", "profile_fields")
+        },
+        "criteria": [
+            {key: criterion[key] for key in ("id", "weight", "description", "rubric_sha256")}
+            for criterion in config["criteria"]
+        ],
+        "eligibility": config["eligibility"],
+        "llm": {
+            key: config["llm"][key]
+            for key in (
+                "provider", "model", "temperature", "max_concurrency",
+                "max_retries", "validate", "base_url", "api_key_env",
+            )
+        },
+        "prompt": config["prompt"],
+        "decision": config["decision"],
+        "output": {
+            "labels": config["output"]["labels"],
+            "redact_non_profile": config["output"].get("redact_non_profile", False),
+        },
+        "cache": {"enabled": config["cache"]["enabled"]},
+        "artifacts": {
+            key: config["artifacts"][key]
+            for key in ("enabled", "field", "command", "offline", "timeout", "max_bytes", "max_files")
+        },
+    }
+    return short_hash(json.dumps(payload, sort_keys=True, ensure_ascii=False))
 
 
 def evaluation_version(config: dict) -> str:

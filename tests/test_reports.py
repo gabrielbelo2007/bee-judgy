@@ -1,9 +1,11 @@
 import csv
+import hashlib
 import json
 
 import pytest
 
-from judgy.config import load_config
+from judgy import __version__
+from judgy.config import PROMPT_TEMPLATE_VERSION, load_config
 from judgy.errors import DatasetError
 from judgy.pipeline import Pipeline
 from judgy.reports import write_reports
@@ -32,6 +34,16 @@ def test_reports_are_written(tmp_path):
     assert summary["decisions"]["Selected"] == 2
     assert summary["groups"]["G1"] == {"total": 2, "eligible": 2, "selected": 2}
     assert summary["cutoff_score"] == 7.2
+    assert summary["package_version"] == __version__
+    assert summary["prompt_template_version"] == PROMPT_TEMPLATE_VERSION
+    assert len(summary["config_hash"]) == 12
+    assert summary["provider"] == "openai"
+    assert summary["model"] == "fake-model"
+    assert summary["temperature"] == 0.1
+    assert summary["base_url"] is None
+    assert summary["criteria"]["a"]["rubric_sha256"] == hashlib.sha256(
+        b"Rubric A: judged on evidence."
+    ).hexdigest()
 
     markdown = (output / "ranking.md").read_text(encoding="utf-8")
     assert "Bob" in markdown and "Cara" in markdown

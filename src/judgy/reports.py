@@ -6,7 +6,8 @@ from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
 
-from . import brand
+from . import __version__, brand
+from .config import PROMPT_TEMPLATE_VERSION, config_hash
 from .errors import DatasetError
 
 
@@ -143,13 +144,23 @@ def write_reports(results: list[dict], config: dict, output_dir=None) -> Path:
     scores = [result["final_score"] for result in results if result.get("selected") and result.get("final_score") is not None]
     summary = {
         "evaluation_date": datetime.now(timezone.utc).isoformat(),
+        "package_version": __version__,
+        "config_hash": config_hash(config),
+        "prompt_template_version": PROMPT_TEMPLATE_VERSION,
         "model": config["llm"]["model"],
+        "provider": config["llm"]["provider"],
+        "temperature": config["llm"]["temperature"],
+        "base_url": config["llm"]["base_url"],
         "version": results[0].get("version"),
         "total_candidates": len(results),
         "decisions": counts,
         "cutoff_score": min(scores) if scores else None,
         "criteria": {
-            criterion["id"]: {"description": criterion["description"], "weight": criterion["weight"]}
+            criterion["id"]: {
+                "description": criterion["description"],
+                "weight": criterion["weight"],
+                "rubric_sha256": criterion["rubric_sha256"],
+            }
             for criterion in criteria
         },
         "groups": group_coverage(results, group_field),
