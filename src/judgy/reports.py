@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import __version__, brand
 from .config import PROMPT_TEMPLATE_VERSION, config_hash
+from .dataset import redact_candidate, visible_columns
 from .errors import DatasetError
 
 
@@ -30,7 +31,7 @@ def _rows(results: list[dict], config: dict) -> list[dict]:
     rows = []
     criteria = config["criteria"]
     for result in results:
-        candidate = result.get("candidate") or {}
+        candidate = redact_candidate(result.get("candidate") or {}, config)
         row = {
             "rank": result.get("rank") or "",
             "decision": result["decision"],
@@ -43,7 +44,7 @@ def _rows(results: list[dict], config: dict) -> list[dict]:
                 (item for item in result.get("evaluations", []) if item["criterion_id"] == criterion["id"]), {}
             )
             row[f"{criterion['id']}_rationale"] = evaluation.get("rationale", "")
-        for key in config["dataset"]["columns"]:
+        for key in visible_columns(config):
             row[key] = candidate.get(key, "")
         row["blocking_reasons"] = "; ".join(result.get("blocking_reasons", []))
         row["penalties"] = "; ".join(f"{item['reason']} (-{item['points']:.2f})" for item in result.get("penalties", []))
@@ -177,5 +178,11 @@ def write_reports(results: list[dict], config: dict, output_dir=None) -> Path:
     details = output / "candidates"
     details.mkdir(exist_ok=True)
     for result in results:
-        (details / f"{result['id']}.json").write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
+        detail = result
+        if config["output"].get("redact_non_profile"):
+            detail = {
+                **result,
+                "candidate": redact_candidate(result.get("candidate") or {}, config),
+            }
+        (details / f"{result['id']}.json").write_text(json.dumps(detail, indent=2, ensure_ascii=False), encoding="utf-8")
     return output

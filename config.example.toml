@@ -102,6 +102,9 @@ tiebreak = ["-final_score", "c1", "submitted_at"]
 
 [output]
 dir = "results"
+# Keep non-profile columns (e.g. email) out of ranking.csv, candidates/*.json
+# and cache entries. id_fields remain as report labels.
+# redact_non_profile = true
 
 # Optional: download/copy candidate files and turn them into ontologies with the
 # external ontology-anything CLI. Values in the artifacts column are separated

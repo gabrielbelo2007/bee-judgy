@@ -84,3 +84,33 @@ def format_profile(candidate: dict, profile_fields: list[dict]) -> str:
         value = candidate.get(field["key"]) or "(not provided)"
         lines.append(f"- {field['label']}: {escape_html(str(value))}")
     return "\n".join(lines)
+
+
+def visible_fields(config: dict) -> set[str]:
+    """Fields allowed in persisted candidate data: report labels and profile fields."""
+    return set(config["dataset"]["id_fields"]) | {
+        field["key"] for field in config["dataset"]["profile_fields"]
+    }
+
+
+def visible_columns(config: dict) -> dict:
+    """Mapped CSV columns that may be persisted for reports."""
+    columns = config["dataset"]["columns"]
+    if not config["output"].get("redact_non_profile"):
+        return columns
+    allowed = visible_fields(config)
+    return {key: header for key, header in columns.items() if key in allowed}
+
+
+def redact_candidate(candidate: dict, config: dict) -> dict:
+    """Drop non-profile columns from a candidate before persisting it."""
+    if not config["output"].get("redact_non_profile"):
+        return candidate
+    allowed = visible_fields(config)
+    redacted = {key: value for key, value in candidate.items() if key in allowed or key == "id"}
+    redacted["duplicates_of"] = [
+        {key: value for key, value in entry.items() if key in allowed}
+        for entry in candidate.get("duplicates_of", [])
+        if any(key in allowed for key in entry)
+    ]
+    return redacted

@@ -238,6 +238,8 @@ def load_config(path) -> dict:
     output_data = data.get("output", {})
     _require(isinstance(output_data, dict), "output must be a table")
     output_dir = _path(base, output_data.get("dir", "results"), "output.dir")
+    redact_non_profile = output_data.get("redact_non_profile", False)
+    _require(isinstance(redact_non_profile, bool), "output.redact_non_profile must be true or false")
     labels = dict(DEFAULT_LABELS)
     if "labels" in output_data:
         _require(isinstance(output_data["labels"], dict), "output.labels must be a table")
@@ -298,7 +300,7 @@ def load_config(path) -> dict:
         },
         "prompt": {"role": role, "language": language, "fairness": fairness},
         "decision": decision_cfg,
-        "output": {"dir": output_dir, "labels": labels},
+        "output": {"dir": output_dir, "labels": labels, "redact_non_profile": redact_non_profile},
         "cache": {"enabled": cache_enabled, "dir": cache_dir},
         "artifacts": {
             "enabled": artifacts_enabled,

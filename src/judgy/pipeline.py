@@ -12,7 +12,7 @@ from . import scoring
 from .artifacts import Artifacts
 from .cache import Cache
 from .config import evaluation_version
-from .dataset import format_profile, load_candidates
+from .dataset import format_profile, load_candidates, redact_candidate
 from .decision import decide
 from .llm import JudgeClient, parse_evaluation
 from .rules import check_eligibility
@@ -230,7 +230,10 @@ Return ONLY the JSON object requested above, with no prose or markdown fences.""
                 }
             )
             result = final_state["result"]
-            self.cache.put(key, result)
+            self.cache.put(
+                key,
+                {**result, "candidate": redact_candidate(result["candidate"], self.config)},
+            )
 
         if self._progress is not None:
             with self._lock:
