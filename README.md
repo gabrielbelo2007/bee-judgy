@@ -328,7 +328,7 @@ src/judgy/
   decision.py        ranking and strategies
   reports.py         CSV, Markdown, JSON output
   cache.py           atomic content-addressed cache
-tests/               65 tests, no external network or API key required
+tests/               66 tests, no external network or API key required
 ```
 
 ## Development
